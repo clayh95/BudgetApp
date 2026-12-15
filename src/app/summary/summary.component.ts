@@ -779,7 +779,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     }
     document.body.appendChild(ghost);
     this.transactionGhost = ghost;
-    event.dataTransfer.setDragImage?.(ghost, 120, 16);
+    event.dataTransfer.setDragImage?.(ghost, 8, 8);
   }
 
   endDrag() {

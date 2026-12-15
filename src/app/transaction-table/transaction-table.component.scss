@@ -5,20 +5,6 @@
   width: 100%;
   background-color: transparent;
 
-  .mat-cell,
-  .mat-header-cell {
-    padding: 8px;
-  }
-
-  .mat-mdc-cell {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-  .mat-mdc-cell,
-  .mdc-data-table__cell {
-    border-bottom: none;
-  }
-
   .actions {
     width: 2%;
     .icons {
@@ -46,8 +32,7 @@
   }
 
   .description-content {
-    // width:45%;
-    min-height: 48px;
+    min-height: 32px;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -78,8 +63,16 @@
 
   .notes {
     width: 25%;
+  }
+
+  td.notes,
+  td.category {
+    // Let the controls handle long values without a second ellipsis from the cell.
+    text-overflow: clip;
+
     mat-form-field {
-      width: 100%;
+      display: flex;
+      max-width: 100%;
     }
   }
 
@@ -97,9 +90,6 @@
 
 .transactionTableComponent {
   padding: 1em;
-  mat-form-field {
-    padding-right: 1em;
-  }
   height: auto;
 }
 

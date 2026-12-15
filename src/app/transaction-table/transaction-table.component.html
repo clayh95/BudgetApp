@@ -87,7 +87,7 @@
         <ng-container matColumnDef="notes">
           <th mat-header-cell class="notes" *matHeaderCellDef mat-sort-header>Notes</th>
           <td mat-cell class="notes desktop" (click)="$event.stopPropagation()" *matCellDef="let row">
-            <mat-form-field class="example-full-width">
+            <mat-form-field subscriptSizing="dynamic" class="example-full-width">
               <input
                 matInput
                 placeholder="Notes"
@@ -103,7 +103,7 @@
         <ng-container matColumnDef="category">
           <th mat-header-cell class="category" *matHeaderCellDef mat-sort-header>Category</th>
           <td mat-cell class="category" (click)="$event.stopPropagation()" *matCellDef="let row">
-            <mat-form-field>
+            <mat-form-field subscriptSizing="dynamic">
               <mat-select placeholder="Category" [value]="row.category">
                 <mat-option
                   [value]="''"

@@ -62,7 +62,7 @@
             <ng-container matColumnDef="keywords">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Keywords</th>
               <td mat-cell class="keyword-chip-list" (click)="$event.stopPropagation()" *matCellDef="let row">
-                  <mat-form-field>
+                  <mat-form-field subscriptSizing="dynamic">
                     <mat-chip-grid #chipList>
                       <mat-chip-row *ngFor="let keyword of row.keywords" [selectable]="selectable"
                               [removable]="removable" (removed)="removeKeyword(keyword, row.id)">

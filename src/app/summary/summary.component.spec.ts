@@ -249,7 +249,8 @@ describe('Summary browser', () => {
       component.views.find((view) => view.kind === 'uncategorized'),
       transaction,
     );
-    const [preview] = dataTransfer.setDragImage.mock.calls[0];
+    const [preview, offsetX, offsetY] = dataTransfer.setDragImage.mock.calls[0];
+    expect([offsetX, offsetY]).toEqual([8, 8]);
     expect([...preview.children].map((cell) => cell.textContent)).toEqual([
       '10/01/2026',
       'Posted',
