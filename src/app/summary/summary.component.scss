@@ -340,7 +340,7 @@ h2 {
 }
 .drawer-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--drawer-title-size, 18px);
 }
 .month-notes label {
   display: block;

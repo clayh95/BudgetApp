@@ -1,10 +1,12 @@
 import { Component, ViewChild, ElementRef, HostListener, Input, Output, EventEmitter, TemplateRef } from '@angular/core';
 import { DbService } from '../core/db.service';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { collectionType, ConfirmModalButtons, ConfirmModalConfig, ICategory } from '../core/dataTypes';
 import { ENTER, COMMA } from '@angular/cdk/keycodes';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
+import { AmountSignComponent } from '../shared/amount-sign.component';
 import { SharedModule } from '../shared/shared.module';
 import { parseMoney } from '../core/utilities';
 
@@ -15,7 +17,8 @@ interface ICategoryModalData extends ICategory {
 @Component({
   selector: 'app-category-modal',
   standalone: true,
-  imports: [SharedModule],
+  imports: [SharedModule, AmountSignComponent],
+  providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } }],
   templateUrl: './category-modal.component.html',
   styleUrls: ['./category-modal.component.scss'],
 })
@@ -194,14 +197,6 @@ export class CategoryModalComponent {
 
   @HostListener('document:click', ['$event']) onDocumentClick(event) {
     this.showPicker = false;
-  }
-
-  getPickerFieldClass() {
-    if (this.showPicker) {
-      return 'image-picker-selected';
-    } else {
-      return 'image-picker-unselected';
-    }
   }
 
   close() {

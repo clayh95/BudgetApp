@@ -54,6 +54,7 @@
 
   <div class="browser-section">
     <app-section-drawer
+      [class.compact-editor]="drawerKind === 'transaction' || drawerKind === 'category'"
       [opened]="drawerKind !== null"
       [fullWidth]="isMobile"
       [label]="drawerTitle"

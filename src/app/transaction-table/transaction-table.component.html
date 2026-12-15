@@ -65,11 +65,11 @@
         <!-- description Column -->
         <ng-container matColumnDef="description">
           <th mat-header-cell class="description-header" *matHeaderCellDef mat-sort-header>Description</th>
-          <td mat-cell (click)="editTransaction(row)" *matCellDef="let row">
-            <div class="description-content">
+          <td mat-cell *matCellDef="let row">
+            <button type="button" class="description-content row-edit">
               <img class="info-image desktop" src="{{ getIconFromUtils(row.description) }}" />
               <span class="content">{{ row.description }}</span>
-            </div>
+            </button>
           </td>
           <td mat-footer-cell *matFooterCellDef></td>
         </ng-container>
@@ -86,7 +86,7 @@
         <!-- notes Column -->
         <ng-container matColumnDef="notes">
           <th mat-header-cell class="notes" *matHeaderCellDef mat-sort-header>Notes</th>
-          <td mat-cell class="notes desktop" *matCellDef="let row">
+          <td mat-cell class="notes desktop" (click)="$event.stopPropagation()" *matCellDef="let row">
             <mat-form-field class="example-full-width">
               <input
                 matInput
@@ -102,7 +102,7 @@
         <!-- category Column -->
         <ng-container matColumnDef="category">
           <th mat-header-cell class="category" *matHeaderCellDef mat-sort-header>Category</th>
-          <td mat-cell class="category" *matCellDef="let row">
+          <td mat-cell class="category" (click)="$event.stopPropagation()" *matCellDef="let row">
             <mat-form-field>
               <mat-select placeholder="Category" [value]="row.category">
                 <mat-option
@@ -127,6 +127,7 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
         <tr
           mat-row
+          (click)="editTransaction(row)"
           [@rowsEnterLeave]
           [@rowsColor]="row.changeAction"
           (@rowsColor.done)="rowsColorDone(row)"

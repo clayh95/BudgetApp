@@ -570,7 +570,9 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
       ? 'Month notes'
       : this.drawerKind === 'category'
         ? 'Edit category'
-        : 'Edit transaction';
+        : this.transactionDraft?.[0] && this.transactionDraft[0].id === undefined
+          ? 'New transaction'
+          : 'Edit transaction';
   }
 
   get drawerAccent() {
@@ -760,14 +762,14 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     ghost.className = 'transaction-drag-preview';
     ghost.setAttribute('aria-hidden', 'true');
     ghost.style.cssText =
-      'position:fixed;left:-1000px;top:0;width:100px;box-sizing:border-box;padding:8px;border:1px solid #b9d4c2;border-radius:7px;background:white;color:#222;box-shadow:0 3px 10px #0003;font-family:Roboto,sans-serif;line-height:1.25;';
+      'position:fixed;left:-1000px;top:0;display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center;width:240px;box-sizing:border-box;padding:8px 10px;border:1px solid #b9d4c2;border-radius:7px;background:white;color:#222;box-shadow:0 3px 10px #0003;font-family:Roboto,sans-serif;line-height:1.25;';
     for (const [text, style] of [
-      [transaction.date.slice(0, 5), 'font-size:10px;color:#666;'],
-      [transaction.status || 'Posted', 'font-size:10px;color:#3b8d5f;margin:3px 0;'],
-      [formatCurrency(transaction.amount, 'en-US', '$', 'USD'), 'font-size:12px;font-weight:600;white-space:nowrap;'],
+      [transaction.date, 'font-size:11px;color:#666;'],
+      [transaction.status || 'Posted', 'font-size:11px;color:#3b8d5f;'],
+      [formatCurrency(transaction.amount, 'en-US', '$', 'USD'), 'text-align:right;font-size:12px;font-weight:600;white-space:nowrap;'],
       [
         transaction.description,
-        'font-size:10px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;',
+        'grid-column:1 / -1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',
       ],
     ]) {
       const line = document.createElement('div');
@@ -777,7 +779,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     }
     document.body.appendChild(ghost);
     this.transactionGhost = ghost;
-    event.dataTransfer.setDragImage?.(ghost, 50, 16);
+    event.dataTransfer.setDragImage?.(ghost, 120, 16);
   }
 
   endDrag() {

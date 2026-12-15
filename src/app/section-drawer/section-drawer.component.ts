@@ -79,6 +79,30 @@ import { SharedModule } from '../shared/shared.module';
         min-width: 0;
         flex: 1;
       }
+      :host(.compact-editor) header {
+        gap: 4px;
+        padding: 10px 12px 10px 16px;
+        border-bottom: 1px solid #e7ebe8;
+        --drawer-title-size: 16px;
+        --mat-icon-button-state-layer-size: 36px;
+        --mat-icon-button-touch-target-size: 36px;
+      }
+      :host(.compact-editor) .heading {
+        overflow-wrap: anywhere;
+      }
+      @media (pointer: coarse) {
+        :host(.compact-editor) header {
+          --mat-icon-button-state-layer-size: 44px;
+          --mat-icon-button-touch-target-size: 44px;
+        }
+      }
+      @media (max-width: 400px) {
+        :host(.compact-editor) header {
+          --drawer-title-size: 14px;
+          gap: 0;
+          padding: 8px;
+        }
+      }
       .drawer-body {
         overflow: auto;
         min-height: 0;

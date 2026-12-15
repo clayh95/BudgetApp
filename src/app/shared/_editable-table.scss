@@ -1,0 +1,25 @@
+@mixin rows {
+  tr[mat-row] {
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: rgba(59, 141, 95, 0.07);
+      }
+    }
+
+    td:is(.notes, .category, .keyword-chip-list) {
+      cursor: auto;
+    }
+
+    .row-edit {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+  }
+}

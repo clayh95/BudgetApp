@@ -241,6 +241,26 @@ describe('Summary browser', () => {
     expect(component.connectors).toEqual([]);
   });
 
+  it('shows transaction details in the drag image and removes it after dragging', () => {
+    component.dragEnabled = true;
+    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn() };
+    component.startDrag(
+      { dataTransfer } as unknown as DragEvent,
+      component.views.find((view) => view.kind === 'uncategorized'),
+      transaction,
+    );
+    const [preview] = dataTransfer.setDragImage.mock.calls[0];
+    expect([...preview.children].map((cell) => cell.textContent)).toEqual([
+      '10/01/2026',
+      'Posted',
+      '-$20.00',
+      'Test shop',
+    ]);
+    expect(preview.isConnected).toBe(true);
+    component.endDrag();
+    expect(preview.isConnected).toBe(false);
+  });
+
   it('writes only the dragged line category through the existing update engine and preserves a failed source', async () => {
     component.dragEnabled = true;
     const event = { preventDefault: vi.fn(), dataTransfer: { setData: vi.fn() } } as any;

@@ -1,4 +1,7 @@
+@use '../shared/editable-table';
+
 .transactionTable {
+  @include editable-table.rows;
   width: 100%;
   background-color: transparent;
 

@@ -19,6 +19,7 @@ import { DbService } from '../core/db.service';
   template: `
     <app-section-drawer
       [opened]="editors.opened"
+      class="compact-editor"
       [class.is-active]="editors.category || editors.transactions"
       (closed)="editors.clearClosedDraft()"
       [label]="title"
@@ -65,7 +66,7 @@ import { DbService } from '../core/db.service';
       }
       h2 {
         margin: 0;
-        font-size: 18px;
+        font-size: var(--drawer-title-size, 18px);
       }
       @media (max-width: 700px) {
         :host {
@@ -86,7 +87,8 @@ export class EditorDrawerComponent implements OnDestroy {
   private monthGuard = async () =>
     (await this.close()) && (!this.previousMonthGuard || (await this.previousMonthGuard()));
   get title() {
-    return this.editors.category ? 'Edit category' : 'Edit transaction';
+    if (this.editors.category) return this.editors.category.id === undefined ? 'New category' : 'Edit category';
+    return this.editors.transactions?.[0] && this.editors.transactions[0].id === undefined ? 'New transaction' : 'Edit transaction';
   }
   constructor(
     public editors: EditorDrawerService,
