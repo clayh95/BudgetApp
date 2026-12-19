@@ -13,38 +13,38 @@ export class AmazonBridgeService {
     return localStorage.getItem('budgetapp.amazonExtensionId') || '';
   }
 
-  set extensionId(value: string) {
+  private validateId(value: string) {
     if (!/^[a-p]{32}$/.test(value.trim()))
       throw new Error('Enter the 32-character ID shown for BudgetApp Amazon Collector in Chrome extensions.');
-    localStorage.setItem('budgetapp.amazonExtensionId', value.trim());
+    return value.trim();
   }
 
-  private send(type: string, requestId: string, extra: object = {}): Promise<any> {
+  set extensionId(value: string) {
+    localStorage.setItem('budgetapp.amazonExtensionId', this.validateId(value));
+  }
+
+  private send(type: string, requestId: string, extra: object = {}, extensionId = this.extensionId): Promise<any> {
     const runtime = (window as unknown as { chrome?: { runtime?: Runtime } }).chrome?.runtime;
-    if (!runtime || !this.extensionId)
+    if (!runtime || !extensionId)
       return Promise.reject(new Error('Connect the Chrome collector first. You can also import a saved collection.'));
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(
         () => reject(new Error('The collector did not respond. Reload the updated extension and try again.')),
         6000,
       );
-      runtime.sendMessage(
-        this.extensionId,
-        { protocol: 'budgetapp-amazon-v1', type, requestId, ...extra },
-        (response) => {
-          clearTimeout(timeout);
-          if (runtime.lastError || !response?.ok || (response.requestId && response.requestId !== requestId))
-            reject(
-              new Error(response?.error || 'The collector is unavailable. Check its ID and reload the extension.'),
-            );
-          else resolve(response);
-        },
-      );
+      runtime.sendMessage(extensionId, { protocol: 'budgetapp-amazon-v1', type, requestId, ...extra }, (response) => {
+        clearTimeout(timeout);
+        if (runtime.lastError || !response?.ok || (response.requestId && response.requestId !== requestId))
+          reject(new Error(response?.error || 'The collector is unavailable. Check its ID and reload the extension.'));
+        else resolve(response);
+      });
     });
   }
 
-  async connect(): Promise<void> {
-    await this.send('probe', crypto.randomUUID());
+  async connect(candidate?: string): Promise<void> {
+    const id = candidate === undefined ? this.extensionId : this.validateId(candidate);
+    await this.send('probe', crypto.randomUUID(), {}, id);
+    if (candidate !== undefined) this.extensionId = id;
   }
 
   async sync(

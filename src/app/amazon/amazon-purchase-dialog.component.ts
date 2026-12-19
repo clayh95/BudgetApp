@@ -1,8 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { Router } from '@angular/router';
 import { SharedModule } from '../shared/shared.module';
+import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
+import { ConfirmModalButtons } from '../core/dataTypes';
 import { DbService } from '../core/db.service';
 import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { AmazonService } from './amazon.service';
@@ -62,9 +64,15 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
           >View order on Amazon <mat-icon>open_in_new</mat-icon></a
         >
       </section>
-      <section class="order">
+      <section class="order" *ngIf="linkedGroups$ | async as groups">
         <h3>Linked budget transaction</h3>
-        <div class="linked-record" *ngFor="let group of amazon.linkedGroups(p.id)">
+        <p class="muted" role="status" *ngIf="busy && p.linkedTransactionPaths?.length && !groups.length">
+          Loading linked transaction…
+        </p>
+        <p class="muted" *ngIf="!busy && !error && p.linkedTransactionPaths?.length && !groups.length">
+          Linked transaction unavailable.
+        </p>
+        <div class="linked-record" *ngFor="let group of groups">
           <button mat-button (click)="openBank(group)">
             {{ group.records[0].transaction.description }} · {{ group.amountMinorUnits / 100 | currency }}</button
           ><small
@@ -72,12 +80,12 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
             {{ group.records[0].month.slice(0, 2) }}/{{ group.records[0].month.slice(2) }}</small
           ><button mat-button [disabled]="busy" (click)="unlink(group.key)">Unlink</button>
         </div>
-        <p class="muted" *ngIf="!p.linkedTransactionPaths?.length && !amazon.linkedGroups(p.id).length">
+        <p class="muted" *ngIf="!p.linkedTransactionPaths?.length && !groups.length">
           No budget transaction linked.
         </p>
         <button
           mat-stroked-button
-          *ngIf="!p.linkedTransactionPaths?.length && !amazon.linkedGroups(p.id).length"
+          *ngIf="!p.linkedTransactionPaths?.length && !groups.length"
           [disabled]="busy || p.instrumentKind !== 'card'"
           (click)="link()"
         >
@@ -99,8 +107,13 @@ export class AmazonPurchaseDialogComponent {
 
   private data = inject<{ paymentId: string }>(MAT_DIALOG_DATA);
 
+  private changeDetector = inject(ChangeDetectorRef);
+
+  readonly amazon = inject(AmazonService);
+
+  readonly linkedGroups$ = this.amazon.banks.pipe(map(() => this.amazon.linkedGroups(this.data.paymentId)));
+
   constructor(
-    public amazon: AmazonService,
     private dialog: MatDialog,
     private ref: MatDialogRef<AmazonPurchaseDialogComponent>,
     private router: Router,
@@ -117,6 +130,7 @@ export class AmazonPurchaseDialogComponent {
       this.error = 'Could not load the linked transaction.';
     } finally {
       this.busy = false;
+      this.changeDetector.markForCheck();
     }
   }
 
@@ -133,6 +147,7 @@ export class AmazonPurchaseDialogComponent {
       return;
     } finally {
       this.busy = false;
+      this.changeDetector.markForCheck();
     }
     await firstValueFrom(
       this.dialog
@@ -155,16 +170,33 @@ export class AmazonPurchaseDialogComponent {
       this.error = error instanceof Error ? error.message : 'Could not unlink.';
     } finally {
       this.busy = false;
+      this.changeDetector.markForCheck();
     }
   }
 
   async openBank(group: BankGroup) {
     this.error = '';
-    if (!(await this.editors.requestClose())) return;
     const month = group.records[0].month;
-    if (!(await this.db.requestMonthChange(`${month.slice(0, 2)}/${month.slice(2)}`))) return;
+    const switchMonth = month !== this.db.getMonthPKValue();
+    if (switchMonth) {
+      const target = `${month.slice(0, 2)}/${month.slice(2)}`;
+      const confirmation = this.dialog.open(ConfirmModalComponent, {
+        width: '400px',
+        maxWidth: '90vw',
+        data: {
+          title: 'Switch budget month?',
+          message: `This transaction belongs to ${target}. Switch to that budget month and open it on the Transactions page?`,
+          buttons: [ConfirmModalButtons.yes, ConfirmModalButtons.no],
+          matIconName: 'calendar_month',
+        },
+      });
+      if (!(await firstValueFrom(confirmation.afterClosed()))) return;
+      if (!(await this.db.requestMonthChange(target))) return;
+    } else if (!(await this.editors.requestClose())) {
+      return;
+    }
     this.ref.close();
-    await this.router.navigate(['/transactions']);
+    if (switchMonth && !(await this.router.navigate(['/transactions']))) return;
     await this.editors.openTransactions(group.records.map((record) => record.transaction));
   }
 }

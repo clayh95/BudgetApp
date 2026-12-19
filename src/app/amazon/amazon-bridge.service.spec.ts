@@ -52,3 +52,12 @@ it('rejects responses bound to another request and supports saved import when Ch
   delete (window as any).chrome;
   await expect(bridge.connect()).rejects.toThrow('import a saved collection');
 });
+it('only replaces the saved extension when the candidate answers the connection probe', async () => {
+  const candidate = 'b'.repeat(32);
+  reply = () => ({ ok: false });
+  await expect(bridge.connect(candidate)).rejects.toThrow();
+  expect(bridge.extensionId).toBe('a'.repeat(32));
+  reply = () => ({ ok: true });
+  await bridge.connect(candidate);
+  expect(bridge.extensionId).toBe(candidate);
+});

@@ -9,6 +9,9 @@ import {
   query,
   where,
   doc,
+  documentId,
+  Query,
+  QueryDocumentSnapshot,
   DocumentData,
   DocumentReference,
   onSnapshot,
@@ -61,7 +64,10 @@ export class AmazonService {
 
   private subscriptions: (() => void)[] = [];
 
-  private ready = new Set<string>();
+  private historyVersion = 0;
+  private pending = 0;
+  private historyMonths = new Set<string>();
+  private watchedOrders = new Set<string>();
 
   private historyRequested = false;
 
@@ -79,46 +85,106 @@ export class AmazonService {
     this.generation++;
     this.uid = uid;
 
-    this.subscriptions.forEach((unsubscribe) => unsubscribe());
-    this.subscriptions = [];
-    this.ready.clear();
-    this.payments.next([]);
-    this.orders.next([]);
+    this.resetHistory();
     this.banks.next([]);
-    this.loading.next(!!uid);
-    this.problem.next('');
-    if (uid && this.historyRequested) this.loadHistory();
+    if (uid && this.historyRequested) {
+      if (this.historyMonths.size) this.historyMonths.forEach((month) => this.watchMonth(month));
+      else this.loadHistory();
+    }
   }
 
-  loadHistory() {
+  private resetHistory() {
+    this.historyVersion++;
+    this.subscriptions.forEach((unsubscribe) => unsubscribe());
+    this.subscriptions = [];
+    this.watchedOrders.clear();
+    this.pending = 0;
+    this.payments.next([]);
+    this.orders.next([]);
+    this.loading.next(false);
+    this.problem.next('');
+  }
+
+  closeHistory() {
+    this.historyRequested = false;
+    this.historyMonths.clear();
+    this.resetHistory();
+  }
+
+  private watch(ref: Query, receive: (docs: QueryDocumentSnapshot[]) => void) {
+    const version = this.historyVersion;
+    let initial = true;
+    this.pending++;
+    this.loading.next(true);
+    const ready = () => {
+      if (!initial) return;
+      initial = false;
+      this.loading.next(--this.pending > 0);
+    };
+    this.subscriptions.push(
+      onSnapshot(
+        ref,
+        (snapshot) =>
+          this.zone.run(() => {
+            if (version !== this.historyVersion) return;
+            receive(snapshot.docs);
+            ready();
+          }),
+        () =>
+          this.zone.run(() => {
+            if (version !== this.historyVersion) return;
+            ready();
+            this.problem.next('Amazon data could not be loaded. Check your connection and sign-in.');
+          }),
+      ),
+    );
+  }
+
+  loadHistory(month?: string, append = false) {
+    if (month) {
+      if (!append) this.closeHistory();
+      if (this.historyMonths.has(month)) return;
+      this.historyMonths.add(month);
+      this.historyRequested = true;
+      if (this.uid) this.watchMonth(month);
+      return;
+    }
+    // The transaction editor has its own cross-month payment picker.
     this.historyRequested = true;
     if (!this.uid || this.subscriptions.length) return;
-    const generation = this.generation;
-    const watch = (name: string, ref: any, receive: (docs: any[]) => void) => {
-      this.subscriptions.push(
-        onSnapshot(
-          ref,
-          (snapshot) =>
-            this.zone.run(() => {
-              if (generation !== this.generation) return;
-              receive((snapshot as any).docs);
-              this.ready.add(name);
-              this.loading.next(this.ready.size !== 2);
-            }),
-          () =>
-            this.zone.run(() => {
-              if (generation === this.generation) {
-                this.loading.next(false);
-                this.problem.next('Amazon data could not be loaded. Check your connection and sign-in.');
-              }
-            }),
-        ),
-      );
-    };
-    watch('payments', collection(this.firestore, 'amazonPayments'), (docs) =>
-      this.payments.next(docs.map((d) => ({ ...d.data(), id: d.id }))),
+    this.watch(collection(this.firestore, 'amazonPayments'), (docs) =>
+      this.payments.next(docs.map((d) => ({ ...d.data(), id: d.id }) as AmazonPayment)),
     );
-    watch('orders', collection(this.firestore, 'amazonOrders'), (docs) => this.orders.next(docs.map((d) => d.data())));
+    this.watch(collection(this.firestore, 'amazonOrders'), (docs) =>
+      this.orders.next(docs.map((d) => d.data() as AmazonOrder)),
+    );
+  }
+
+  private watchMonth(month: string) {
+    const [year, number] = month.split('-').map(Number);
+    const nextMonth = new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
+    const payments = query(
+      collection(this.firestore, 'amazonPayments'),
+      where('date', '>=', month + '-01'),
+      where('date', '<', nextMonth),
+    );
+    this.watch(payments, (docs) => {
+      const rows = docs.map((d) => ({ ...d.data(), id: d.id }) as AmazonPayment);
+      const ids = new Set(rows.flatMap((p) => p.orders.map((o) => o.orderId)));
+      const missing = [...ids].filter((id) => !this.watchedOrders.has(id));
+      // An order may predate the payment or be shared by several charges.
+      for (let i = 0; i < missing.length; i += 30) {
+        const batch = missing.slice(i, i + 30);
+        batch.forEach((id) => this.watchedOrders.add(id));
+        this.watch(query(collection(this.firestore, 'amazonOrders'), where(documentId(), 'in', batch)), (orders) => {
+          this.orders.next([
+            ...this.orders.value.filter((o) => !batch.includes(o.orderId)),
+            ...orders.map((d) => d.data() as AmazonOrder),
+          ]);
+        });
+      }
+      this.payments.next([...this.payments.value.filter((p) => !p.date.startsWith(month)), ...rows]);
+    });
   }
 
   setSelectedMonth(month: string, transactions: ITransaction[]) {

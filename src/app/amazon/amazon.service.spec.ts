@@ -2,12 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { webcrypto } from 'node:crypto';
 import { observationText } from './amazon.logic';
 import { BehaviorSubject } from 'rxjs';
-const memory = vi.hoisted(() => ({ reads: [] as string[], documents: new Map<string, any>() }));
+const memory = vi.hoisted(() => ({ watch: vi.fn(), reads: [] as string[], documents: new Map<string, any>() }));
 vi.mock('firebase/firestore', async (importOriginal) => {
   const original = await importOriginal<any>();
   const reference = (path: string) => ({ path, id: path.split('/').at(-1), parent: { id: path.split('/').at(-2) } });
   return {
     ...original,
+    query: (ref: any, ...filters: unknown[]) => ({ path: ref.path, filters }),
+    where: (...args: unknown[]) => args,
+    documentId: () => 'id',
+    onSnapshot: memory.watch,
     collection: (_db: any, ...parts: string[]) => reference(parts.join('/')),
     getDocs: async (ref: any) => {
       memory.reads.push(ref.path);
@@ -112,10 +116,12 @@ function seed(records = [bankRecord()], payments = [payment]) {
 }
 
 beforeEach(() => {
+  memory.watch.mockReset();
   memory.documents.clear();
   memory.reads = [];
   service = Object.create(AmazonService.prototype);
   Object.assign(service, {
+    zone: { run: (fn: () => void) => fn() },
     firestore: {},
     auth: { currentUser: { uid: 'user' } },
     uid: 'user',
@@ -125,7 +131,10 @@ beforeEach(() => {
     busy: new BehaviorSubject(false),
     problem: new BehaviorSubject(''),
     generation: 0,
-    ready: new Set(),
+    historyVersion: 0,
+    historyMonths: new Set(),
+    watchedOrders: new Set(),
+    pending: 0,
     subscriptions: [],
     loading: new BehaviorSubject(false),
   });
@@ -296,4 +305,39 @@ it('uses inclusive local calendar dates across year and leap boundaries', async 
   });
   expect(syncWindow(60, new Date(2028, 2, 1)).months).toEqual(['032028', '022028', '012028']);
   expect(() => syncWindow(90)).toThrow();
+});
+
+it('watches only requested payment months and referenced orders, ignoring stale callbacks', () => {
+  const stop = vi.fn();
+  memory.watch.mockReturnValue(stop);
+  service.loadHistory('2027-01');
+  expect(memory.watch.mock.calls[0][0]).toEqual({
+    path: 'amazonPayments',
+    filters: [
+      ['date', '>=', '2027-01-01'],
+      ['date', '<', '2027-02-01'],
+    ],
+  });
+  const january = memory.watch.mock.calls[0][1];
+  const snapshot = (date: string) => ({ docs: [{ id: date, data: () => ({ date, orders: [{ orderId: 'order' }] }) }] });
+  january(snapshot('2027-01-01'));
+  expect(memory.watch.mock.calls[1][0]).toEqual({ path: 'amazonOrders', filters: [['id', 'in', ['order']]] });
+  memory.watch.mock.calls[1][1]({ docs: [] });
+  expect(service.loading.value).toBe(false);
+  service.loadHistory('2026-12', true);
+  expect(memory.watch.mock.calls[2][0].filters).toEqual([
+    ['date', '>=', '2026-12-01'],
+    ['date', '<', '2027-01-01'],
+  ]);
+  memory.watch.mock.calls[2][1](snapshot('2026-12-31'));
+  expect(memory.watch).toHaveBeenCalledTimes(3);
+  expect(service.payments.value).toHaveLength(2);
+  service.loadHistory('2024-02');
+  expect(stop).toHaveBeenCalledTimes(3);
+  expect(memory.watch.mock.calls[3][0].filters).toEqual([
+    ['date', '>=', '2024-02-01'],
+    ['date', '<', '2024-03-01'],
+  ]);
+  january(snapshot('2027-01-01'));
+  expect(service.payments.value).toEqual([]);
 });
