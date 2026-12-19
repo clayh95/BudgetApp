@@ -1,0 +1,8 @@
+{
+  "name": "budgetapp-amazon-collector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

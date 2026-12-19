@@ -1,0 +1,245 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { observationText } from './amazon.logic';
+import { BehaviorSubject } from 'rxjs';
+const memory = vi.hoisted(() => ({ documents: new Map<string, any>() }));
+vi.mock('firebase/firestore', async (importOriginal) => {
+  const original = await importOriginal<any>();
+  const reference = (path: string) => ({ path, id: path.split('/').at(-1), parent: { id: path.split('/').at(-2) } });
+  return {
+    ...original,
+    doc: (_firestore: any, ...parts: string[]) => reference(parts.join('/')),
+    runTransaction: async (_firestore: any, work: any) => {
+      const staged = new Map([...memory.documents].map(([key, value]) => [key, structuredClone(value)]));
+      let writing = false;
+      const tx = {
+        get: async (ref: any) => {
+          if (writing) throw new Error('Read after write');
+          const value = staged.get(ref.path);
+          return {
+            id: ref.id,
+            ref,
+            exists: () => value !== undefined,
+            data: () => (value === undefined ? undefined : structuredClone(value)),
+          };
+        },
+        set: (ref: any, value: any, options: any) => {
+          writing = true;
+          staged.set(
+            ref.path,
+            options?.merge ? { ...staged.get(ref.path), ...structuredClone(value) } : structuredClone(value),
+          );
+        },
+        update: (ref: any, value: any) => {
+          writing = true;
+          if (!staged.has(ref.path)) throw new Error('Missing doc');
+          staged.set(ref.path, { ...staged.get(ref.path), ...structuredClone(value) });
+        },
+        delete: (ref: any) => {
+          writing = true;
+          staged.delete(ref.path);
+        },
+      };
+      const result = await work(tx);
+      memory.documents = staged;
+      return result;
+    },
+  };
+});
+let doc: typeof import('firebase/firestore').doc;
+let AmazonService: typeof import('./amazon.service').AmazonService;
+beforeAll(async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  vi.resetModules();
+  ({ AmazonService } = await import('./amazon.service'));
+  ({ doc } = await import('firebase/firestore'));
+});
+afterAll(() => vi.unstubAllGlobals());
+import { AmazonPayment, BankRecord } from './amazon.models';
+const path = 'monthsPK/122026/transactions/bank';
+const payment: AmazonPayment = {
+  id: 'payment',
+  marketplace: 'amazon.com',
+  currency: 'USD',
+  dateSource: 'wallet',
+  date: '2026-12-03',
+  type: 'charge',
+  status: 'completed',
+  amountMinorUnits: 1200,
+  orders: [],
+  instrumentKind: 'card',
+  instrumentName: 'Visa',
+  lastFour: '0001',
+  merchant: 'Amazon',
+  sourcePaymentId: null,
+  observationFingerprint: 'x',
+  occurrence: 0,
+  automaticBankMatchEligible: true,
+};
+const transaction = {
+  id: 'bank',
+  date: '12/04/2026',
+  amount: -12,
+  description: 'Amazon',
+  notes: 'Keep these notes',
+  category: 'Household',
+  status: 'Posted',
+};
+let service: import('./amazon.service').AmazonService;
+function bankRecord(p = path, t: any = transaction): BankRecord {
+  return { path: p, month: p.split('/')[1], transaction: { ...t } };
+}
+
+function seed(records = [bankRecord()], payments = [payment]) {
+  service.banks.next(records);
+  service.payments.next(payments);
+  records.forEach((r) => {
+    const { id, ...data } = r.transaction;
+    memory.documents.set(r.path, data);
+  });
+  payments.forEach((p) => memory.documents.set('amazonPayments/' + p.id, { ...p }));
+}
+
+beforeEach(() => {
+  memory.documents.clear();
+  service = Object.create(AmazonService.prototype);
+  Object.assign(service, {
+    firestore: {},
+    auth: { currentUser: { uid: 'user' } },
+    uid: 'user',
+    banks: new BehaviorSubject([]),
+    payments: new BehaviorSubject([]),
+    orders: new BehaviorSubject([]),
+    busy: new BehaviorSubject(false),
+    problem: new BehaviorSubject(''),
+    generation: 0,
+    ready: new Set(),
+  });
+});
+describe('atomic Amazon links and ordinary bank operations', () => {
+  it('links without changing bank amounts, descriptions, categories or notes', async () => {
+    seed();
+    await service.link('bank', 'payment');
+    const stored = memory.documents.get(path);
+    const { id, ...original } = transaction;
+    expect(stored).toMatchObject({
+      ...original,
+      amazonPaymentIds: ['payment'],
+      amazonMatchMethod: 'manual',
+      amazonAutoMatchDisabled: true,
+    });
+    expect(memory.documents.get('amazonPayments/payment').linkedTransactionPaths).toEqual([path]);
+    expect(service.banks.value[0].transaction.amazonPaymentIds).toEqual(['payment']);
+  });
+  it('rejects a payment reserved elsewhere even with stale local snapshots', async () => {
+    seed();
+    memory.documents.get('amazonPayments/payment').linkedGroupId = 'other';
+    memory.documents.get('amazonPayments/payment').linkedTransactionPaths = ['monthsPK/122026/transactions/other'];
+    await expect(service.link('bank', 'payment')).rejects.toThrow('already linked');
+    expect(memory.documents.get(path).amazonPaymentIds).toBeUndefined();
+  });
+  it('freshly checks automatic match amount inside the transaction', async () => {
+    seed();
+    memory.documents.get(path).amount = -20;
+    await service.link('bank', 'payment', 'automatic');
+    expect(memory.documents.get(path).amazonPaymentIds).toBeUndefined();
+  });
+  it('unlinks all split records and prevents automatic rematching', async () => {
+    seed([
+      bankRecord(path, { ...transaction, xId: 'bank', xIndex: 0, amount: -5 }),
+      bankRecord('monthsPK/112026/transactions/split', {
+        ...transaction,
+        id: 'split',
+        xId: 'bank',
+        xIndex: 1,
+        amount: -7,
+      }),
+    ]);
+    await service.link('bank', 'payment');
+    await service.unlink('bank', 'payment');
+    expect(memory.documents.get(path).amazonPaymentIds).toEqual([]);
+    expect(memory.documents.get('monthsPK/112026/transactions/split').amazonAutoMatchDisabled).toBe(true);
+    expect(memory.documents.get('amazonPayments/payment').linkedTransactionPaths).toEqual([]);
+  });
+  it('ordinary stale editor saves and undo preserve current manual links', async () => {
+    seed();
+    await service.link('bank', 'payment');
+    await service.writeBank('update', doc({} as any, path), {
+      notes: 'Changed',
+      amazonPaymentIds: [],
+      amazonMatchMethod: null,
+    });
+    expect(memory.documents.get(path)).toMatchObject({
+      notes: 'Changed',
+      amazonPaymentIds: ['payment'],
+      amazonMatchMethod: 'manual',
+    });
+    await service.writeBank('update', doc({} as any, path), { notes: 'Keep these notes' });
+    expect(memory.documents.get(path).amazonPaymentIds).toEqual(['payment']);
+  });
+  it('new splits inherit latest links and deleting a split releases only its reference', async () => {
+    seed();
+    await service.link('bank', 'payment');
+    const splitPath = 'monthsPK/122026/transactions/split';
+    await service.writeBank('set', doc({} as any, splitPath), {
+      ...transaction,
+      id: 'split',
+      xId: 'bank',
+      amount: -5,
+      amazonPaymentIds: [],
+    });
+    expect(memory.documents.get(splitPath).amazonPaymentIds).toEqual(['payment']);
+    expect(memory.documents.get('amazonPayments/payment').linkedTransactionPaths).toEqual([path, splitPath]);
+    await service.writeBank('delete', doc({} as any, splitPath));
+    expect(memory.documents.get('amazonPayments/payment').linkedTransactionPaths).toEqual([path]);
+  });
+  it('month moves preserve latest links and move the reserved reference atomically', async () => {
+    seed();
+    await service.link('bank', 'payment');
+    const target = 'monthsPK/012027/transactions/bank';
+    await service.moveBank(doc({} as any, path), doc({} as any, target), { ...transaction, amazonPaymentIds: [] });
+    expect(memory.documents.has(path)).toBe(false);
+    expect(memory.documents.get(target).amazonPaymentIds).toEqual(['payment']);
+    expect(memory.documents.get('amazonPayments/payment').linkedTransactionPaths).toEqual([target]);
+  });
+  it('deletion and restoration keep links unless payment was reassigned elsewhere', async () => {
+    seed();
+    await service.link('bank', 'payment');
+    const old = memory.documents.get(path);
+    await service.writeBank('delete', doc({} as any, path));
+    await service.writeBank('set', doc({} as any, path), old);
+    expect(memory.documents.get(path).amazonPaymentIds).toEqual(['payment']);
+    await service.writeBank('delete', doc({} as any, path));
+    Object.assign(memory.documents.get('amazonPayments/payment'), {
+      linkedGroupId: 'other',
+      linkedTransactionPaths: ['other'],
+    });
+    await expect(service.writeBank('set', doc({} as any, path), old)).rejects.toThrow('another transaction');
+    expect(memory.documents.has(path)).toBe(false);
+  });
+});
+
+it('repeat imports update the same local payment and preserve manual links', async () => {
+  const bytes = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(observationText(payment)));
+  const fingerprint = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+  const imported = { ...payment, id: fingerprint + '-0', observationFingerprint: fingerprint };
+  const input = {
+    schemaVersion: 1,
+    source: 'amazon.com-wallet-dom',
+    status: 'complete',
+    paymentCoverageComplete: true,
+    orderCoverageComplete: true,
+    payments: [imported],
+    orders: [],
+  };
+  seed([bankRecord()], [imported]);
+  await service.link('bank', imported.id);
+  await service.importCollection(input);
+  await service.importCollection(input);
+  expect([...memory.documents.keys()].filter((key) => key.startsWith('amazonPayments/'))).toHaveLength(1);
+  expect(memory.documents.get('amazonPayments/' + imported.id)).toMatchObject({
+    linkedGroupId: 'bank',
+    linkedTransactionPaths: [path],
+  });
+  expect(memory.documents.get(path).amazonPaymentIds).toEqual([imported.id]);
+});

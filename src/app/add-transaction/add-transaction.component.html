@@ -103,6 +103,13 @@
     </button>
   </div>
 
+  <app-transaction-amazon-links
+    *ngIf="data.length"
+    [records]="data"
+    [disabled]="dirty || saving || isAdd()"
+    (linksChanged)="refreshAmazonLinks()"
+  ></app-transaction-amazon-links>
+
   <div class="pending-delete-section" *ngIf="pendingDeletes.length > 0">
     <hr class="hr" />
     <h3>Pending Deletes</h3>

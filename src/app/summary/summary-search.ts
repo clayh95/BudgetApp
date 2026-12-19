@@ -30,6 +30,7 @@ export function transactionSearchText(transaction: ITransaction): string[] {
   const values = [
     transaction.description,
     transaction.notes,
+    transaction.amazonSearchText,
     transaction.category,
     raw,
     String(amount),

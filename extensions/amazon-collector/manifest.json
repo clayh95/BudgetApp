@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "BudgetApp Amazon Collector",
+  "version": "0.2.0",
+  "description": "Collect your Amazon.com payments and purchase details for BudgetApp.",
+  "minimum_chrome_version": "120",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["https://www.amazon.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Collect Amazon purchases"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  },
+  "externally_connectable": {
+    "matches": [
+      "http://localhost/*",
+      "http://127.0.0.1/*",
+      "https://budgetapp-fcb30.web.app/*",
+      "https://budgetapp-fcb30.firebaseapp.com/*"
+    ]
+  }
+}

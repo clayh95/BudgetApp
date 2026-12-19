@@ -14,6 +14,9 @@ import { firstValueFrom } from 'rxjs';
 import { AmountSignComponent } from '../shared/amount-sign.component';
 import { SharedModule } from '../shared/shared.module';
 
+import { TransactionAmazonLinksComponent } from '../amazon/transaction-amazon-links.component';
+import { amazonFields } from '../amazon/amazon.models';
+
 export const MMDDYYYY_FORMAT = {
   parse: {
     dateInput: 'MM/DD/YYYY',
@@ -36,7 +39,7 @@ export interface addEditTrans {
 @Component({
   selector: 'app-add-transaction',
   standalone: true,
-  imports: [SharedModule, AmountSignComponent],
+  imports: [SharedModule, AmountSignComponent, TransactionAmazonLinksComponent],
   templateUrl: './add-transaction.component.html',
   styleUrls: ['./add-transaction.component.scss'],
   providers: [
@@ -96,6 +99,10 @@ export class AddTransactionComponent implements AfterViewInit {
     this.order = this.data.map((t) => t.id);
     this.groupId = this.data.find((t) => t.xId != null)?.xId || null;
     this.locations.clear();
+    this.data.forEach((t) => {
+      const month = this.ATsvc.transactionMonth?.(t.id);
+      if (month) this.locations.set(t.id, month);
+    });
     this.refreshAmountDisplay();
     this.baseline = this.signature();
   }
@@ -158,7 +165,9 @@ export class AddTransactionComponent implements AfterViewInit {
         return;
       const records = this.data.map((t, index) => ({ ...t, date: this.tmpDate[index].format('MM/DD/YYYY') }));
       const sourceLabel = `${this.sourceMonth.slice(0, 2)}/${this.sourceMonth.slice(2)}`;
-      const moved = records.filter((t, i) => this.ATsvc.getMonthPKFromMoment(this.tmpDate[i]) !== this.sourceMonth);
+      const moved = records.filter(
+        (t, i) => this.ATsvc.getMonthPKFromMoment(this.tmpDate[i]) !== (this.locations.get(t.id) || this.sourceMonth),
+      );
       if (
         moved.length &&
         !(await this.confirm(
@@ -227,6 +236,8 @@ export class AddTransactionComponent implements AfterViewInit {
       xId: this.groupId,
       xIndex: this.data.length,
     };
+    for (const field of amazonFields)
+      if (this.data[0][field] !== undefined) (t as any)[field] = structuredClone(this.data[0][field]);
     this.data.push(t);
     this.order.push(t.id);
     this.refreshAmountDisplay();
@@ -332,6 +343,15 @@ export class AddTransactionComponent implements AfterViewInit {
       t.xId = this.groupId;
       t.xIndex = i;
     });
+  }
+
+  refreshAmazonLinks() {
+    if (this.dirty || !this.ATsvc.amazonMetadata) return;
+    this.data.forEach((t) => {
+      for (const field of amazonFields) delete t[field];
+      Object.assign(t, this.ATsvc.amazonMetadata(t.id));
+    });
+    this.baseline = this.signature();
   }
 
   dataHasTransactions() {

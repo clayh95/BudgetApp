@@ -329,6 +329,13 @@
                   [innerHTML]="trans.description | searchHighlight: search.query"
                 ></span>
                 <span class="transaction-indicators">
+                  <mat-icon
+                    *ngIf="trans.amazonPaymentIds?.length"
+                    matTooltip="Amazon purchase linked"
+                    aria-label="Amazon purchase linked"
+                    style="color: #28783e"
+                    >shopping_bag</mat-icon
+                  >
                   <img *ngIf="getIconFromUtils(trans.description)" [src]="getIconFromUtils(trans.description)" alt="" />
                   <mat-icon
                     *ngIf="trans.xId != null"
