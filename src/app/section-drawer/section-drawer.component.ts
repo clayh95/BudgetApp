@@ -16,6 +16,7 @@ import { SharedModule } from '../shared/shared.module';
       #drawer
       position="end"
       mode="over"
+      autoFocus="first-heading"
       [opened]="opened"
       [disableClose]="true"
       [style.--drawer-accent]="accent"
