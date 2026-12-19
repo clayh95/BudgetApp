@@ -1,0 +1,89 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+  container-type: inline-size;
+
+  @include mat.form-field-overrides(
+    (
+      container-height: 44px,
+      container-vertical-padding: 12px,
+      container-text-size: 14px,
+      container-text-line-height: 20px,
+      container-text-tracking: normal,
+      outlined-outline-color: #cbd2cd,
+      outlined-hover-outline-color: #85938a,
+      outlined-focus-outline-color: #3b8d5f,
+      outlined-focus-label-text-color: #2f754e,
+      outlined-label-text-color: #606b63,
+      outlined-label-text-size: 15px,
+      outlined-label-text-populated-size: 15px,
+    )
+  );
+  @include mat.select-overrides(
+    (
+      trigger-text-size: 14px,
+      trigger-text-line-height: 20px,
+      trigger-text-tracking: normal,
+      focused-arrow-color: #2f754e,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 36px,
+      touch-target-size: 36px,
+    )
+  );
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.actions mat-icon,
+.delete-controls mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+}
+
+.editor-error {
+  color: #b63838;
+  font-size: 13px;
+}
+
+.money-prefix {
+  color: #606b63;
+}
+button.delete-controls:not(:disabled) {
+  color: #a63f39;
+  background: #fff6f5;
+  box-shadow: inset 0 0 0 1px #f1cfca;
+  border-radius: 6px;
+}
+button.delete-controls:hover:not(:disabled) {
+  background: #fce8e5;
+}
+@media (max-width: 400px) {
+  .actions {
+    gap: 0;
+  }
+}
+@media (pointer: coarse) {
+  :host {
+    @include mat.icon-button-overrides(
+      (
+        state-layer-size: 44px,
+        touch-target-size: 44px,
+      )
+    );
+    @include mat.form-field-overrides(
+      (
+        container-text-size: 16px,
+      )
+    );
+  }
+}

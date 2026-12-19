@@ -131,6 +131,7 @@ h2 {
 }
 
 .category-emoji {
+  margin-inline-end: 3px;
   font-size: 20px;
   width: 25px;
   flex-shrink: 0;
@@ -178,6 +179,9 @@ h2 {
   border-bottom: 1px solid rgba(0, 0, 0, 0.1);
 }
 .pane-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   overflow-wrap: anywhere;
   outline-offset: 3px;
@@ -340,7 +344,7 @@ h2 {
 }
 .drawer-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--drawer-title-size, 18px);
 }
 .month-notes label {
   display: block;

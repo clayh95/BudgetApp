@@ -1,11 +1,26 @@
-<ng-template #editorActions
-  ><div class="actions">
-    <button mat-icon-button aria-label="Save transaction" [disabled]="saving" *ngIf="isAdd()" (click)="add()">
+<ng-template #editorActions>
+  <div class="actions">
+    <span
+      class="totals-badge"
+      [class.mismatch]="!totalsMatch"
+      [matTooltip]="totalsMatch ? 'Transaction total' : 'Split totals do not match'"
+    >
+      {{ newTotal | currency }}
+    </span>
+    <button
+      mat-icon-button
+      aria-label="Save transaction"
+      matTooltip="Save transaction"
+      [disabled]="saving"
+      *ngIf="isAdd()"
+      (click)="add()"
+    >
       <mat-icon>save</mat-icon>
     </button>
     <button
       mat-icon-button
       aria-label="Save transaction"
+      matTooltip="Save transaction"
       id="updateButton"
       *ngIf="!isAdd()"
       [disabled]="saving || !totalsMatch"
@@ -17,58 +32,34 @@
       mat-icon-button
       aria-label="Add split line"
       [disabled]="saving || !data.length"
-      class="rotateIcon"
+      matTooltip="Add split line"
       *ngIf="!isAdd()"
       (click)="split()"
     >
-      <mat-icon>call_split</mat-icon>
+      <mat-icon class="split-icon">call_split</mat-icon>
     </button>
-    <div class="totals-badge" aria-label="Transaction total">{{ newTotal | currency }}</div>
-    <button
-      mat-icon-button
-      matTooltip="Totals do not Match!"
-      [matTooltipPosition]="'right'"
-      style="color: red"
-      *ngIf="!totalsMatch"
-    >
-      <mat-icon>error</mat-icon>
-    </button>
-  </div></ng-template
->
-<ng-template #editorBody
-  ><div [attr.inert]="saving ? '' : null">
-    <p class="editor-error" role="alert" *ngIf="error">{{ error }}</p>
-    <h2 class="title">{{ getTitle() }}</h2>
-
-
-    <div
-      [@deleteEnterLeave]
-      [@.disabled]="disableDeleteAnimations"
-      class="transactionFields"
-      *ngFor="let t of data; index as i"
-    >
-      <span class="title-span">
-      <button
-        mat-icon-button
-        class="delete-controls"
-        [attr.aria-label]="'Delete transaction line ' + (i + 1)"
-        (click)="deleteTransaction(t, i)"
-        [disabled]="saving || (i == 0 && data.length > 1)"
-      >
-        <mat-icon>delete</mat-icon>
-      </button>
-
-        <p class="item-index" *ngIf="t.xIndex != null">{{ t.xIndex + 1 }}</p>
-        <mat-form-field class="addTransactionFieldHeader">
-          <mat-label>Date</mat-label>
-          <input matInput [matDatepicker]="picker" [(ngModel)]="tmpDate[i]" />
-          <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
-          <mat-datepicker #picker></mat-datepicker>
-        </mat-form-field>
-      </span>
-      <mat-form-field class="addTransactionField amount">
+  </div>
+</ng-template>
+<div class="editor-content" [attr.inert]="saving ? '' : null">
+  <p class="editor-error" role="alert" *ngIf="error">{{ error }}</p>
+  <p class="editor-error" role="alert" *ngIf="!totalsMatch">Split amounts must total {{ origTotal | currency }}.</p>
+  <div
+    [@deleteEnterLeave]
+    [@.disabled]="disableDeleteAnimations"
+    class="transactionFields"
+    *ngFor="let t of data; index as i"
+  >
+    <div class="line-number" *ngIf="t.xIndex != null">Split {{ t.xIndex + 1 }}</div>
+    <div class="date-amount">
+      <mat-form-field>
+        <mat-label>Date</mat-label>
+        <input matInput [matDatepicker]="picker" [(ngModel)]="tmpDate[i]" />
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+      </mat-form-field>
+      <mat-form-field class="amount">
         <mat-label>Amount</mat-label>
-        <span matPrefix class="money-prefix">$&nbsp;</span>
+        <span matTextPrefix class="money-prefix">$&nbsp;</span>
         <input
           matInput
           type="text"
@@ -77,64 +68,65 @@
           [ngModel]="amountDisplay[i]"
           (ngModelChange)="onAmountInput($event, i)"
         />
-        <mat-button-toggle-group
+        <app-amount-sign
           matSuffix
-          class="neg-toggle-group"
-          hideSingleSelectionIndicator
-          [value]="amountNegative[i] ? 'neg' : 'pos'"
-          (change)="onAmountSignChange(i, $event.value)"
-        >
-          <mat-button-toggle value="neg"><mat-icon>remove</mat-icon></mat-button-toggle>
-          <mat-button-toggle value="pos"><mat-icon>add</mat-icon></mat-button-toggle>
-        </mat-button-toggle-group>
-      </mat-form-field>
-      <mat-form-field class="addTransactionField">
-        <mat-label>Description</mat-label>
-        <textarea matInput [(ngModel)]="t.description"></textarea>
-      </mat-form-field>
-      <mat-form-field class="addTransactionField">
-        <mat-label>Notes</mat-label>
-        <textarea matInput [(ngModel)]="t.notes"></textarea>
-      </mat-form-field>
-      <mat-form-field class="addTransactionField">
-        <mat-label>Category</mat-label>
-        <mat-select [(ngModel)]="t.category">
-          <mat-option value=""></mat-option>
-          <mat-option *ngFor="let category of ATsvc.categories | async" [value]="category.name">
-            {{ category.name }}
-          </mat-option>
-        </mat-select>
+          [negative]="amountNegative[i]"
+          (signChange)="onAmountSignChange(i, $event)"
+        ></app-amount-sign>
       </mat-form-field>
     </div>
+    <mat-form-field>
+      <mat-label>Description</mat-label>
+      <textarea matInput rows="3" [(ngModel)]="t.description"></textarea>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Category</mat-label>
+      <mat-select [(ngModel)]="t.category">
+        <mat-option value=""></mat-option>
+        <mat-option *ngFor="let category of ATsvc.categories | async" [value]="category.name">
+          {{ category.name }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Notes</mat-label>
+      <textarea matInput rows="1" [(ngModel)]="t.notes"></textarea>
+    </mat-form-field>
+    <button
+      mat-icon-button
+      class="delete-controls"
+      [attr.aria-label]="'Delete transaction line ' + (i + 1)"
+      (click)="deleteTransaction(t, i)"
+      [disabled]="saving || (i == 0 && data.length > 1)"
+    >
+      <mat-icon>delete</mat-icon>
+    </button>
+  </div>
 
-    <div class="pending-delete-section" *ngIf="pendingDeletes.length > 0">
-      <hr class="hr" />
-      <h3>Pending Deletes</h3>
-      <div
-        [@deleteEnterLeave]
-        [@.disabled]="disableDeleteAnimations"
-        class="pending-deletes"
-        *ngFor="let t of pendingDeletes; index as i"
+  <div class="pending-delete-section" *ngIf="pendingDeletes.length > 0">
+    <hr class="hr" />
+    <h3>Pending Deletes</h3>
+    <div
+      [@deleteEnterLeave]
+      [@.disabled]="disableDeleteAnimations"
+      class="pending-deletes"
+      *ngFor="let t of pendingDeletes; index as i"
+    >
+      <button
+        mat-icon-button
+        class="restore-controls"
+        [attr.aria-label]="'Restore deleted line ' + (i + 1)"
+        (click)="undoDelete(t, i)"
       >
-        <button
-          mat-icon-button
-          class="delete-controls"
-          [attr.aria-label]="'Restore deleted line ' + (i + 1)"
-          (click)="undoDelete(t, i)"
-        >
-          <mat-icon>undo</mat-icon>
-        </button>
-        <div class="pending-delete-fields">
-          <div>{{ t.date }}</div>
-          <div>{{ t.amount | currency }}</div>
-          <div>{{ t.description }}</div>
-          <div>{{ t.notes }}</div>
-          <div>{{ t.category }}</div>
-        </div>
+        <mat-icon>undo</mat-icon>
+      </button>
+      <div class="pending-delete-fields">
+        <div>{{ t.date }}</div>
+        <div>{{ t.amount | currency }}</div>
+        <div>{{ t.description }}</div>
+        <div>{{ t.notes }}</div>
+        <div>{{ t.category }}</div>
       </div>
     </div>
-  </div></ng-template
->
-<div class="editor-layout">
-  <div class="editor-content"><ng-container *ngTemplateOutlet="editorBody"></ng-container></div>
+  </div>
 </div>

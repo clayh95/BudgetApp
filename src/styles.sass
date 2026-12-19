@@ -7,3 +7,10 @@
 
 .material-symbols-outlined
   font-variation-settings: 'FILL' 0, 'wght' 250, 'GRAD' 0, 'opsz' 24
+
+// Search highlighting remains safe plain text; Angular supplies the mark elements.
+app-summary mark, app-summary-search mark, .search-popover mark
+  background: #fff0ab
+  color: inherit
+  border-radius: 2px
+  padding: 0 1px

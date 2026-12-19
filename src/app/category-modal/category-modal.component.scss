@@ -1,111 +1,58 @@
-.categoryModalField {
-  padding: 10px;
-}
-
-.categoryModalChips {
-  width: 50%;
-  padding: 10px;
-}
-
-.money-prefix {
-  color: rgba(0, 0, 0, 0.54);
-}
-
-.neg-toggle-group {
-  height: 28px;
-}
-::ng-deep .neg-toggle-group .mat-button-toggle-label-content {
-  line-height: unset !important;
-}
-
-.amount {
-  ::ng-deep .mat-mdc-form-field-icon-suffix {
-    padding-left: 4px;
-    padding-right: 16px;
-  }
-}
-
-// button {
-//     margin-right: 5px;
-// }
+@use '../shared/compact-editor';
+@use '@angular/material' as mat;
 
 .categoryFields {
-  flex-direction: column;
-  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding-top: 6px;
+  @include mat.chips-overrides(
+    (
+      container-height: 26px,
+      label-text-size: 13px,
+    )
+  );
+
   mat-form-field {
-    width: 90% !important;
+    min-width: 0;
+    width: 100%;
   }
 }
 
-.actions {
-  .spacer {
-    flex: 1;
+.category-name {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  position: relative;
+}
+
+button.emoji-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #cbd2cd;
+  color: #606b63;
+  font-size: 21px;
+
+  &[aria-expanded='true'] {
+    box-shadow: inset 0 0 0 2px #3b8d5f;
   }
 }
 
 .emoji-picker-wrapper {
-  transform: scale(0.75);
   position: absolute;
-  background: white;
+  top: 48px;
+  left: 0;
   z-index: 3;
-  left: 1%;
-  top: 10%;
-}
-
-.image-picker-selected {
-  border: 3px solid dodgerblue;
-  border-radius: 25px;
-  margin-right: 10px;
-}
-
-.image-picker-unselected {
-  border: 3px solid transparent;
-  border-radius: 25px;
-  margin-right: 10px;
-}
-
-@media (max-width: 1000px) {
-  .categoryFields {
-    flex-direction: column;
-    overflow: auto;
-    mat-form-field {
-      width: 90% !important;
-    }
-  }
-}
-
-:host {
-  display: block;
-  height: 100%;
-}
-.editor-layout {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-.editor-content {
-  flex: 1;
-  min-height: 0;
+  max-width: 100%;
   overflow: auto;
-  position: relative;
-}
-.actions {
-  display: flex;
-  align-items: center;
-}
-.editor-error {
-  color: #c62828;
-  font-size: 13px;
-}
-:host .categoryFields mat-form-field {
-  width: 100% !important;
-  padding: 0;
-}
-:host .categoryModalChips {
-  width: 100%;
-  padding: 0;
+  background: white;
 }
 
-
-:host .categoryFields { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.delete-controls {
+  justify-self: start;
+  margin-top: -8px;
+}

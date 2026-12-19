@@ -1,0 +1,56 @@
+@use '@angular/material' as mat;
+
+@mixin rows {
+  @include mat.table-overrides((
+    header-container-height: 36px,
+    row-item-container-height: 46px,
+  ));
+
+  @include mat.form-field-overrides((
+    container-height: 32px,
+    container-vertical-padding: 6px,
+    container-text-size: 14px,
+    container-text-line-height: 20px,
+  ));
+  @include mat.select-overrides((
+    trigger-text-size: 14px,
+    trigger-text-line-height: 20px,
+  ));
+
+  .mat-mdc-cell {
+    padding-block: 7px;
+    border-bottom: none;
+  }
+
+  @media (pointer: coarse) {
+    @include mat.form-field-overrides((
+      container-height: 44px,
+      container-vertical-padding: 12px,
+      container-text-size: 16px,
+    ));
+  }
+
+  tr[mat-row] {
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: rgba(59, 141, 95, 0.07);
+      }
+    }
+
+    td:is(.notes, .category, .keyword-chip-list) {
+      cursor: auto;
+    }
+
+    .row-edit {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { Component, AfterViewInit, Input, Output, EventEmitter } from '@angular/
 import { collectionType, ConfirmModalButtons, ITransaction } from '../core/dataTypes';
 import { MatDialog } from '@angular/material/dialog';
 import { DbService } from '../core/db.service';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_DATE_FORMATS } from '@angular/material/core';
 import { default as _rollupMoment, Moment } from 'moment';
 const moment = _rollupMoment;
@@ -10,6 +11,7 @@ import { deleteEnterLeave } from '../animations/template.animations';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
 import { parseMoney } from '../core/utilities';
 import { firstValueFrom } from 'rxjs';
+import { AmountSignComponent } from '../shared/amount-sign.component';
 import { SharedModule } from '../shared/shared.module';
 
 export const MMDDYYYY_FORMAT = {
@@ -34,10 +36,13 @@ export interface addEditTrans {
 @Component({
   selector: 'app-add-transaction',
   standalone: true,
-  imports: [SharedModule],
+  imports: [SharedModule, AmountSignComponent],
   templateUrl: './add-transaction.component.html',
   styleUrls: ['./add-transaction.component.scss'],
-  providers: [{ provide: MAT_DATE_FORMATS, useValue: MMDDYYYY_FORMAT }],
+  providers: [
+    { provide: MAT_DATE_FORMATS, useValue: MMDDYYYY_FORMAT },
+    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } },
+  ],
   animations: [deleteEnterLeave],
 })
 export class AddTransactionComponent implements AfterViewInit {
@@ -339,14 +344,6 @@ export class AddTransactionComponent implements AfterViewInit {
 
   isSplit() {
     return this.dataHasTransactions() && this.data[0].xId != null;
-  }
-
-  getTitle() {
-    if (!this.dataHasTransactions()) {
-      return '';
-    } else {
-      return this.isAdd() ? 'New Transaction' : this.data[0].description;
-    }
   }
 
   close() {

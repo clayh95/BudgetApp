@@ -27,10 +27,10 @@
             <!-- Category Column -->
             <ng-container matColumnDef="category">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Category</th>
-              <td mat-cell class="category-name" *matCellDef="let row" (click)="editCategory(row)">
-                <span class="desktop">{{row.name}}</span>
+              <td mat-cell class="category-name" *matCellDef="let row">
+                <button type="button" class="row-edit desktop">{{row.name}}</button>
                 <div class="mobile header">
-                  <span><span *ngIf="row.emoji">{{row.emoji}}&nbsp;&nbsp;</span>{{row.name}}</span>
+                  <button type="button" class="row-edit"><span *ngIf="row.emoji">{{row.emoji}}&nbsp;&nbsp;</span>{{row.name}}</button>
                   <div>
                     <span class="percentage" *ngIf="row.name.toLowerCase() != 'income'">{{getPercentage(+row.budgeted) | percent:'1.0-2'}}</span>
                     <span class="budgeted">{{row.budgeted | currency}}</span>
@@ -61,8 +61,8 @@
             <!-- Keyword Column -->
             <ng-container matColumnDef="keywords">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Keywords</th>
-              <td mat-cell class="keyword-chip-list" *matCellDef="let row">
-                  <mat-form-field>
+              <td mat-cell class="keyword-chip-list" (click)="$event.stopPropagation()" *matCellDef="let row">
+                  <mat-form-field subscriptSizing="dynamic">
                     <mat-chip-grid #chipList>
                       <mat-chip-row *ngFor="let keyword of row.keywords" [selectable]="selectable"
                               [removable]="removable" (removed)="removeKeyword(keyword, row.id)">
@@ -82,7 +82,7 @@
             </ng-container>
         
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+            <tr mat-row (click)="editCategory(row)" *matRowDef="let row; columns: displayedColumns;"></tr>
           </table>
       </mat-card-content>
 

@@ -54,6 +54,7 @@
 
   <div class="browser-section">
     <app-section-drawer
+      [class.compact-editor]="drawerKind === 'transaction' || drawerKind === 'category'"
       [opened]="drawerKind !== null"
       [fullWidth]="isMobile"
       [label]="drawerTitle"
@@ -236,7 +237,7 @@
               </button>
               <div class="pane-title-row">
                 <h2 class="pane-heading" tabindex="-1">
-                  <span>{{ view.category.emoji }}</span>
+                  <span *ngIf="view.category.emoji">{{ view.category.emoji }}</span>
                   <span [innerHTML]="view.category.name | searchHighlight: search.query"></span>
                 </h2>
                 <ng-container *ngIf="view.kind === 'category' || view.kind === 'income'">
