@@ -12,7 +12,10 @@ describe('Drawer amount controls', () => {
         imports: [EditorDrawerComponent],
         providers: [
           provideNoopAnimations(),
-          { provide: AmazonService, useValue: { payments: new BehaviorSubject([]), banks: new BehaviorSubject([]) } },
+          {
+            provide: AmazonService,
+            useValue: { loadHistory: () => {}, payments: new BehaviorSubject([]), banks: new BehaviorSubject([]) },
+          },
           {
             provide: DbService,
             useValue: {

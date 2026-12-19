@@ -64,7 +64,8 @@ test('background starts collection, returns results only to its origin tab, and 
     const request = { protocol: BRIDGE_PROTOCOL, requestId: '12345678-1234-1234-1234-123456789012' };
     const send = (type, who = sender, extra = {}) =>
       new Promise((resolve) => listener({ ...request, type, ...extra }, who, resolve));
-    assert.equal((await send('start', sender, { days: 90 })).ok, true);
+    assert.equal((await send('start', sender, { days: 90 })).ok, false);
+    assert.equal((await send('start', sender, { days: 30 })).ok, true);
     assert.equal(opened.length, 2);
     assert.equal(opened[0].url, 'https://www.amazon.com/cpe/yourpayments/transactions');
     assert.match(opened[1].url, /collector.html.*bridge=/);

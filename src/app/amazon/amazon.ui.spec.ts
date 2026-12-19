@@ -49,6 +49,8 @@ beforeEach(() => {
     banks: new BehaviorSubject([bank]),
     loading: new BehaviorSubject(false),
     problem: new BehaviorSubject(''),
+    recentMonths: () => ['122026', '112026'],
+    loadHistory: vi.fn(),
     link: vi.fn().mockResolvedValue(undefined),
   });
   dialog = { open: vi.fn() };

@@ -82,7 +82,7 @@ function safeFailure(error) {
 /** Never treats an unchanged page or a timeout as proof of end-of-history. */
 export async function collectPayments(
   adapter,
-  { days = 90, today = localCalendarDate(), signal, onProgress = async () => {}, maxPages = 300 } = {},
+  { days = 30, today = localCalendarDate(), signal, onProgress = async () => {}, maxPages = 300 } = {},
 ) {
   const since = cutoffDate(today, days);
   let records = new Map();

@@ -122,7 +122,7 @@ export class AmazonLinkDialogComponent {
     const rows =
       this.data.mode === 'payment'
         ? this.amazon.payments.value.map((p) => {
-            const links = this.amazon.linkedGroups(p.id);
+            const linked = !!p.linkedTransactionPaths?.length || !!this.amazon.linkedGroups(p.id).length;
             return {
               id: p.id,
               title: this.amazon.paymentTitle(p),
@@ -130,17 +130,18 @@ export class AmazonLinkDialogComponent {
               subtitle: `${p.date} · ${p.type} · ${p.orders.map((o) => 'Order …' + o.orderId.slice(-4)).join(', ')}`,
               value: signedAmazonAmount(p),
               date: p.date,
-              linked: !!links.length,
+              linked,
               disabled:
                 p.instrumentKind !== 'card'
                   ? 'Gift-card or unsupported payment method'
-                  : links.length
+                  : linked
                     ? 'Already linked — unlink first'
                     : '',
             };
           })
         : this.amazon
             .groups()
+            .filter((g) => g.records.every((r) => this.amazon.recentMonths().includes(r.month)))
             .filter(isPostedGroup)
             .map((g) => ({
               id: g.key,

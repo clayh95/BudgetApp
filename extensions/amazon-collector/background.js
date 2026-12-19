@@ -29,7 +29,7 @@ async function handleExternal(message, sender) {
     );
     if (expired.length) await chrome.storage.session.remove(expired);
     if (stored) return { ok: false, error: 'This request has already been used.' };
-    if (![90, 180, 365].includes(message.days)) return { ok: false, error: 'Unsupported collection range.' };
+    if (![15, 30, 60].includes(message.days)) return { ok: false, error: 'Unsupported collection range.' };
     await chrome.storage.session.set({
       [key]: {
         origin: new URL(sender.url).origin,

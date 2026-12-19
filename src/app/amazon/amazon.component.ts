@@ -30,8 +30,8 @@ interface PurchaseRow {
           <mat-form-field
             ><mat-label>History</mat-label
             ><mat-select [(ngModel)]="days" [disabled]="working"
-              ><mat-option [value]="90">90 days</mat-option><mat-option [value]="180">180 days</mat-option
-              ><mat-option [value]="365">365 days</mat-option></mat-select
+              ><mat-option [value]="15">15 days</mat-option><mat-option [value]="30">30 days</mat-option
+              ><mat-option [value]="60">60 days</mat-option></mat-select
             ></mat-form-field
           >
           <button mat-flat-button color="primary" [disabled]="working || (amazon.loading | async)" (click)="sync()">
@@ -268,7 +268,7 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
 
   linkedStatus = 'all';
 
-  days = 90;
+  days = 30;
 
   working = false;
 
@@ -291,16 +291,18 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
     private bridge: AmazonBridgeService,
     private dialog: MatDialog,
   ) {
+    amazon.loadHistory();
     this.extensionId = bridge.extensionId;
     this.source.filterPredicate = (row) =>
       (!this.query.trim() || row.search.includes(this.query.trim().toLowerCase())) &&
       (this.linkedStatus === 'all' || (this.linkedStatus === 'linked' ? !!row.linked : !row.linked));
     this.subscription = combineLatest([amazon.payments, amazon.orders, amazon.banks]).subscribe(([payments]) => {
       this.source.data = payments.map((payment) => {
-        const linked = amazon
-          .linkedGroups(payment.id)
-          .map((g) => g.records[0].transaction.description + ' ' + g.records[0].transaction.date)
-          .join(', ');
+        const linked =
+          amazon
+            .linkedGroups(payment.id)
+            .map((g) => g.records[0].transaction.description + ' ' + g.records[0].transaction.date)
+            .join(', ') || (payment.linkedTransactionPaths?.length ? 'Linked' : '');
         return {
           payment,
           date: payment.date,
@@ -398,7 +400,7 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
   }
 
   private async importData(data: unknown) {
-    const result = await this.amazon.importCollection(data);
+    const result = await this.amazon.importCollection(data, this.days);
     this.message = `${result.complete ? 'Collection imported' : 'Partial collection imported'}: ${result.payments} payments and ${result.orders} orders. Clear matches link automatically. Reimporting the same collection updates existing records.`;
   }
 

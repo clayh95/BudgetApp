@@ -16,7 +16,7 @@ The collector uses `scripting` and session `storage`, with host access restricte
 
 ## Collection and identity rules
 
-- Default range: 90 calendar dates including today and the preceding 89 dates, calculated from the browser's local calendar date. Preserve Amazon's displayed date without timezone conversion. A source date ahead of the local date is retained rather than silently discarded.
+- Default range: 30 calendar dates including today and the preceding 29 dates, calculated from the browser's local calendar date. Preserve Amazon's displayed date without timezone conversion. A source date ahead of the local date is retained rather than silently discarded.
 - Read rendered payment rows: saved-page regression showed 40 DOM rows while initial `__NEXT_DATA__` remained at 20.
 - Skip pending and declined Amazon payments entirely. Completed gift-card entries remain distinguishable and cannot auto-match bank transactions.
 - Include all loaded entries on the cutoff date. Stop at a strictly older completed payment only when completed dates are in descending order. Unordered lists require a verified history end; a timeout or unchanged page is partial.
@@ -42,15 +42,15 @@ Synthetic tests cover cumulative paging, multiplicity, date-boundary continuatio
 
 ## Connect to BudgetApp
 
-1. Reload this extension after updating to version **0.2.0**.
+1. Reload this extension after updating to version **0.3.0**.
 2. In BudgetApp open **Amazon purchases** (`/amazon`). Choose **Import collection** to import a previously downloaded JSON immediately, or open the settings button to configure direct sync.
 3. Copy this extension's ID from `chrome://extensions`, paste it into the app, and select **Connect collector**.
-4. Choose 90, 180 or 365 days and **Sync Amazon**. Keep the collector/source tabs open. The collector starts automatically; the app imports its result only while signed in. Partial results are explicitly identified.
+4. Choose 15, 30 or 60 days and **Sync Amazon**. Keep the collector/source tabs open. The collector starts automatically; the app imports its result only while signed in. Partial results are explicitly identified.
 5. Repeated imports update the same observation records and preserve existing manual links. Corrected source observations with changed dates/amounts remain separate and never silently inherit manual links. Ambiguous payments remain available for manual linking.
 
 The bridge accepts only `/amazon` on `http://localhost:4200`, `http://127.0.0.1:4200`, `https://budgetapp-fcb30.web.app`, and `https://budgetapp-fcb30.firebaseapp.com`. Other deployments need an explicit manifest/bridge origin change. Each request uses a random UUID, is bound to the originating tab and origin, and expires after one hour. Successful app imports acknowledge and clear the bridge result. Expired bridge records are pruned on a later start; collector checkpoints remain available for manual downloads during the Chrome session. Stopping app waiting does not cancel the separate collector; use its Stop button to stop collection.
 
-The app shares the existing authenticated budget's scope. It adds only `amazonPayments` and `amazonOrders` collections; item details are embedded. All-month transaction history is listened to once per signed-in app session for cross-month matching, with Firestore read costs proportional to that history. Links store payment IDs/metadata on existing transactions and reserve their paths on the payment document atomically.
+The app shares the existing authenticated budget's scope. It adds only `amazonPayments` and `amazonOrders` collections; item details are embedded. Sign-in uses only the existing selected budget month. A sync reads the budget months that overlap the selected calendar dates. The seven-day match tolerance never expands that set. Saved files are limited to the selected lookback. Manual bank search covers this month and last month. Older linked details are fetched by document path on demand. Links store payment IDs/metadata on existing transactions and reserve their paths on the payment document atomically.
 
 ## Live verification
 

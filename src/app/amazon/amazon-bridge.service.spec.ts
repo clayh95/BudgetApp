@@ -29,10 +29,10 @@ afterEach(() => {
   localStorage.removeItem('budgetapp.amazonExtensionId');
 });
 it('uses one request nonce for start, result polling and acknowledgment after import', async () => {
-  const result = await bridge.sync(90, new AbortController().signal, vi.fn());
+  const result = await bridge.sync(30, new AbortController().signal, vi.fn());
   expect(messages.map((m) => m.type)).toEqual(['start', 'poll']);
   expect(new Set(messages.map((m) => m.requestId)).size).toBe(1);
-  expect(messages[0].days).toBe(90);
+  expect(messages[0].days).toBe(30);
   expect(result.data).toEqual({ status: 'complete', payments: [] });
   await result.acknowledge();
   expect(messages.map((m) => m.type)).toEqual(['start', 'poll', 'ack']);
@@ -43,7 +43,7 @@ it('does not return purchase data if authentication changes while waiting for a 
     if (message.type === 'poll') auth.currentUser = null;
     return { ok: true, requestId: message.requestId, result: message.type === 'poll' ? {} : undefined };
   };
-  await expect(bridge.sync(90, new AbortController().signal, vi.fn())).rejects.toThrow('sign-in changed');
+  await expect(bridge.sync(30, new AbortController().signal, vi.fn())).rejects.toThrow('sign-in changed');
   expect(messages.map((m) => m.type)).toEqual(['start', 'poll']);
 });
 it('rejects responses bound to another request and supports saved import when Chrome is unavailable', async () => {

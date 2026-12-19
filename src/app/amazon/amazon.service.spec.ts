@@ -2,12 +2,21 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { webcrypto } from 'node:crypto';
 import { observationText } from './amazon.logic';
 import { BehaviorSubject } from 'rxjs';
-const memory = vi.hoisted(() => ({ documents: new Map<string, any>() }));
+const memory = vi.hoisted(() => ({ reads: [] as string[], documents: new Map<string, any>() }));
 vi.mock('firebase/firestore', async (importOriginal) => {
   const original = await importOriginal<any>();
   const reference = (path: string) => ({ path, id: path.split('/').at(-1), parent: { id: path.split('/').at(-2) } });
   return {
     ...original,
+    collection: (_db: any, ...parts: string[]) => reference(parts.join('/')),
+    getDocs: async (ref: any) => {
+      memory.reads.push(ref.path);
+      return {
+        docs: [...memory.documents]
+          .filter(([key]) => key.startsWith(ref.path + '/'))
+          .map(([key, value]) => ({ id: reference(key).id, ref: reference(key), data: () => value })),
+      };
+    },
     doc: (_firestore: any, ...parts: string[]) => reference(parts.join('/')),
     runTransaction: async (_firestore: any, work: any) => {
       const staged = new Map([...memory.documents].map(([key, value]) => [key, structuredClone(value)]));
@@ -15,6 +24,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
       const tx = {
         get: async (ref: any) => {
           if (writing) throw new Error('Read after write');
+          memory.reads.push(ref.path);
           const value = staged.get(ref.path);
           return {
             id: ref.id,
@@ -55,6 +65,7 @@ beforeAll(async () => {
   ({ doc } = await import('firebase/firestore'));
 });
 afterAll(() => vi.unstubAllGlobals());
+afterEach(() => vi.useRealTimers());
 import { AmazonPayment, BankRecord } from './amazon.models';
 const path = 'monthsPK/122026/transactions/bank';
 const payment: AmazonPayment = {
@@ -102,6 +113,7 @@ function seed(records = [bankRecord()], payments = [payment]) {
 
 beforeEach(() => {
   memory.documents.clear();
+  memory.reads = [];
   service = Object.create(AmazonService.prototype);
   Object.assign(service, {
     firestore: {},
@@ -114,6 +126,8 @@ beforeEach(() => {
     problem: new BehaviorSubject(''),
     generation: 0,
     ready: new Set(),
+    subscriptions: [],
+    loading: new BehaviorSubject(false),
   });
 });
 describe('atomic Amazon links and ordinary bank operations', () => {
@@ -220,6 +234,8 @@ describe('atomic Amazon links and ordinary bank operations', () => {
 });
 
 it('repeat imports update the same local payment and preserve manual links', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 10));
   const bytes = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(observationText(payment)));
   const fingerprint = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
   const imported = { ...payment, id: fingerprint + '-0', observationFingerprint: fingerprint };
@@ -242,4 +258,42 @@ it('repeat imports update the same local payment and preserve manual links', asy
     linkedTransactionPaths: [path],
   });
   expect(memory.documents.get(path).amazonPaymentIds).toEqual([imported.id]);
+});
+
+it('does not initiate Firestore history reads or listeners at login', () => {
+  (service as any).start('signed-in');
+  expect(memory.reads).toEqual([]);
+  expect((service as any).subscriptions).toHaveLength(0);
+});
+
+it('scopes automatic links and linked context refresh to the sync months even with older cached rows', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 15));
+  const incoming = { ...payment, orders: [{ orderId: '111-0000000-0000001', orderUrl: '' }] };
+  const bytes = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(observationText(incoming)));
+  const fingerprint = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+  const imported = { ...incoming, id: fingerprint + '-0', observationFingerprint: fingerprint };
+  const old = 'monthsPK/112026/transactions/old';
+  seed(
+    [bankRecord(), bankRecord(old, { ...transaction, id: 'old', date: '11/30/2026', amazonPaymentIds: ['another'] })],
+    [imported],
+  );
+  await service.importCollection(
+    { schemaVersion: 1, source: 'amazon.com-wallet-dom', status: 'partial', payments: [imported], orders: [] },
+    15,
+  );
+  expect(memory.reads.filter((p) => p.startsWith('monthsPK/'))).toEqual(['monthsPK/122026/transactions', path]);
+  expect(memory.documents.get(path).amazonPaymentIds).toEqual([imported.id]);
+  expect(memory.documents.get(old).amazonSearchText).toBeUndefined();
+});
+
+it('uses inclusive local calendar dates across year and leap boundaries', async () => {
+  const { syncWindow } = await import('./amazon.service');
+  expect(syncWindow(30, new Date(2027, 0, 8))).toEqual({
+    since: '2026-12-10',
+    today: '2027-01-08',
+    months: ['012027', '122026'],
+  });
+  expect(syncWindow(60, new Date(2028, 2, 1)).months).toEqual(['032028', '022028', '012028']);
+  expect(() => syncWindow(90)).toThrow();
 });

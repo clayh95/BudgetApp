@@ -4,7 +4,10 @@ import { Firestore } from '@angular/fire/firestore';
 import { BehaviorSubject } from 'rxjs';
 import {
   collection,
-  collectionGroup,
+  getDocs,
+  getDoc,
+  query,
+  where,
   doc,
   DocumentData,
   DocumentReference,
@@ -21,6 +24,22 @@ import {
   mergeOrder,
   validateAmazonImport,
 } from './amazon.logic';
+
+function monthKey(date: Date) {
+  return String(date.getMonth() + 1).padStart(2, '0') + date.getFullYear();
+}
+
+export function syncWindow(days: number, now = new Date()) {
+  if (![15, 30, 60].includes(days)) throw new Error('Choose 15, 30 or 60 days.');
+  const cursor = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const today = cursor.toISOString().slice(0, 10);
+  const months = new Set<string>();
+  for (let i = 0; i < days; i++) {
+    if (i) cursor.setUTCDate(cursor.getUTCDate() - 1);
+    months.add(String(cursor.getUTCMonth() + 1).padStart(2, '0') + cursor.getUTCFullYear());
+  }
+  return { months: [...months], since: cursor.toISOString().slice(0, 10), today };
+}
 
 @Injectable({ providedIn: 'root' })
 export class AmazonService {
@@ -44,11 +63,9 @@ export class AmazonService {
 
   private ready = new Set<string>();
 
-  private timer: ReturnType<typeof setTimeout>;
+  private historyRequested = false;
 
-  private matching = false;
-
-  private matchAgain = false;
+  private selectedMonth = '';
 
   constructor(
     private firestore: Firestore,
@@ -61,7 +78,7 @@ export class AmazonService {
   private start(uid: string | null) {
     this.generation++;
     this.uid = uid;
-    clearTimeout(this.timer);
+
     this.subscriptions.forEach((unsubscribe) => unsubscribe());
     this.subscriptions = [];
     this.ready.clear();
@@ -70,7 +87,12 @@ export class AmazonService {
     this.banks.next([]);
     this.loading.next(!!uid);
     this.problem.next('');
-    if (!uid) return;
+    if (uid && this.historyRequested) this.loadHistory();
+  }
+
+  loadHistory() {
+    this.historyRequested = true;
+    if (!this.uid || this.subscriptions.length) return;
     const generation = this.generation;
     const watch = (name: string, ref: any, receive: (docs: any[]) => void) => {
       this.subscriptions.push(
@@ -81,8 +103,7 @@ export class AmazonService {
               if (generation !== this.generation) return;
               receive((snapshot as any).docs);
               this.ready.add(name);
-              this.loading.next(this.ready.size !== 3);
-              this.scheduleMatching();
+              this.loading.next(this.ready.size !== 2);
             }),
           () =>
             this.zone.run(() => {
@@ -98,45 +119,104 @@ export class AmazonService {
       this.payments.next(docs.map((d) => ({ ...d.data(), id: d.id }))),
     );
     watch('orders', collection(this.firestore, 'amazonOrders'), (docs) => this.orders.next(docs.map((d) => d.data())));
-    watch('banks', collectionGroup(this.firestore, 'transactions'), (docs) =>
-      this.banks.next(
-        docs.flatMap((d) => {
-          const match = /^monthsPK\/(\d{6})\/transactions\/[^/]+$/.exec(d.ref.path);
-          return match ? [{ path: d.ref.path, month: match[1], transaction: { ...d.data(), id: d.id } }] : [];
-        }),
-      ),
+  }
+
+  setSelectedMonth(month: string, transactions: ITransaction[]) {
+    const retained = this.selectedMonth === month ? this.banks.value.filter((r) => r.month !== month) : [];
+    this.selectedMonth = month;
+    this.banks.next([
+      ...retained,
+      ...transactions.map((transaction) => ({
+        month,
+        path: 'monthsPK/' + month + '/transactions/' + transaction.id,
+        transaction,
+      })),
+    ]);
+  }
+
+  private async readMonths(months: string[]) {
+    this.requireUser();
+    const generation = this.generation;
+    const snapshots = await Promise.all(
+      months.map((month) => getDocs(collection(this.firestore, 'monthsPK', month, 'transactions'))),
     );
+    if (generation !== this.generation) throw new Error('Sign-in changed.');
+    return snapshots.flatMap((snapshot, i) =>
+      snapshot.docs.map((d) => ({
+        path: d.ref.path,
+        month: months[i],
+        transaction: { ...d.data(), id: d.id } as ITransaction,
+      })),
+    );
+  }
+
+  recentMonths() {
+    const now = new Date();
+    return [now, new Date(now.getFullYear(), now.getMonth() - 1, 1)].map(monthKey);
+  }
+
+  async loadRecentMonths() {
+    const months = this.recentMonths();
+    const records = await this.readMonths(months);
+    this.banks.next([
+      ...this.banks.value.filter((r) => r.month === this.selectedMonth && !months.includes(r.month)),
+      ...records,
+    ]);
+  }
+
+  async loadLinked(payment: AmazonPayment) {
+    this.requireUser();
+    const generation = this.generation;
+    const paths = payment.linkedTransactionPaths || [];
+    const docs = await Promise.all(
+      paths
+        .filter((path) => /^monthsPK\/\d{6}\/transactions\/[^/]+$/.test(path))
+        .map((path) => getDoc(doc(this.firestore, path))),
+    );
+    if (generation !== this.generation) return;
+    const records = docs.flatMap((d) =>
+      d.exists()
+        ? [
+            {
+              path: d.ref.path,
+              month: d.ref.path.split('/')[1],
+              transaction: { ...d.data(), id: d.id } as ITransaction,
+            },
+          ]
+        : [],
+    );
+    this.banks.next([...this.banks.value.filter((r) => !paths.includes(r.path)), ...records]);
   }
 
   private requireUser() {
     if (!this.uid || this.auth.currentUser?.uid !== this.uid) throw new Error('Sign in to BudgetApp first.');
   }
 
-  private scheduleMatching() {
-    clearTimeout(this.timer);
-    if (this.ready.size !== 3 || !this.uid) return;
-    this.timer = setTimeout(() => void this.autoMatch(), 300);
+  async matchBankImport(month: string) {
+    if (!this.recentMonths().includes(month)) return;
+    this.requireUser();
+    const generation = this.generation;
+    const year = Number(month.slice(2)),
+      index = Number(month.slice(0, 2)) - 1;
+    const iso = (m: number, d: number) => new Date(Date.UTC(year, m, d)).toISOString().slice(0, 10);
+    const snapshot = await getDocs(
+      query(
+        collection(this.firestore, 'amazonPayments'),
+        where('date', '>=', iso(index, -6)),
+        where('date', '<=', iso(index + 1, 7)),
+      ),
+    );
+    if (generation !== this.generation || snapshot.empty) return;
+    const payments = snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as AmazonPayment);
+    const banks = await this.readMonths([month]);
+    await this.matchScope(payments, banks);
   }
 
-  private async autoMatch() {
-    if (this.busy.value) return;
-    if (this.matching) {
-      this.matchAgain = true;
-      return;
-    }
-    this.matching = true;
-    try {
-      for (const match of automaticMatches(this.payments.value, this.banks.value)) {
-        await this.link(match.group.key, match.payment.id, 'automatic');
-      }
-    } catch {
-      this.problem.next('Automatic matching could not finish. You can retry or link purchases manually.');
-    } finally {
-      this.matching = false;
-      if (this.matchAgain) {
-        this.matchAgain = false;
-        this.scheduleMatching();
-      }
+  private async matchScope(payments: AmazonPayment[], banks: BankRecord[]) {
+    const generation = this.generation;
+    for (const match of automaticMatches(payments, banks)) {
+      if (generation !== this.generation) throw new Error('Sign-in changed.');
+      await this.link(match.group.key, match.payment.id, 'automatic', { payments, banks });
     }
   }
 
@@ -170,13 +250,19 @@ export class AmazonService {
     return amazonSearchText(payment, this.orders.value);
   }
 
-  async importCollection(value: unknown): Promise<{ payments: number; orders: number; complete: boolean }> {
+  async importCollection(value: unknown, days = 30): Promise<{ payments: number; orders: number; complete: boolean }> {
     this.requireUser();
     if (this.busy.value) throw new Error('An Amazon import is already running.');
     this.busy.next(true);
     const generation = this.generation;
     try {
       const incoming = await validateAmazonImport(value);
+      const range = syncWindow(days);
+      const requested = (value as { days?: number }).days;
+      const window = requested && [15, 30, 60].includes(requested) && requested < days ? syncWindow(requested) : range;
+      incoming.payments = incoming.payments.filter((p) => p.date >= window.since && p.date <= window.today);
+      const orderIds = new Set(incoming.payments.flatMap((p) => p.orders.map((o) => o.orderId)));
+      incoming.orders = incoming.orders.filter((o) => orderIds.has(o.orderId));
       const previous = new Map(this.orders.value.map((order) => [order.orderId, order]));
       const documents = [
         ...incoming.orders.map((order) => ({
@@ -206,21 +292,28 @@ export class AmazonService {
           });
         });
       }
-      await this.refreshLinkedSearch(incoming.payments, incoming.orders);
+      if (generation !== this.generation) throw new Error('Sign-in changed.');
+      if (incoming.payments.length) {
+        const banks = await this.readMonths(window.months);
+        const payments = incoming.payments.map((p) => ({ ...this.payment(p.id), ...p }));
+        await this.refreshLinkedSearch(payments, incoming.orders, banks);
+        if (generation !== this.generation) throw new Error('Sign-in changed.');
+        await this.matchScope(payments, banks);
+      }
       this.problem.next('');
       return { payments: incoming.payments.length, orders: incoming.orders.length, complete: incoming.complete };
     } finally {
       this.busy.next(false);
-      this.scheduleMatching();
     }
   }
 
-  private async refreshLinkedSearch(payments: AmazonPayment[], orders: AmazonOrder[]) {
+  private async refreshLinkedSearch(payments: AmazonPayment[], orders: AmazonOrder[], banks: BankRecord[]) {
     const allPayments = new Map(this.payments.value.map((p) => [p.id, p]));
     payments.forEach((p) => allPayments.set(p.id, p));
     const allOrders = new Map(this.orders.value.map((o) => [o.orderId, o]));
     orders.forEach((o) => allOrders.set(o.orderId, mergeOrder(allOrders.get(o.orderId), o)));
-    const linked = this.banks.value.filter((r) => paymentIds(r.transaction).length);
+    const imported = new Set(payments.map((p) => p.id));
+    const linked = banks.filter((r) => paymentIds(r.transaction).some((id) => imported.has(id)));
     for (let i = 0; i < linked.length; i += 100) {
       this.requireUser();
       const refs = linked.slice(i, i + 100).map((r) => doc(this.firestore, r.path));
@@ -229,6 +322,7 @@ export class AmazonService {
         snapshots.forEach((snapshot) => {
           if (!snapshot.exists()) return;
           const ids = paymentIds(snapshot.data() as ITransaction);
+          if (!ids.some((id) => imported.has(id)) || ids.some((id) => !allPayments.has(id))) return;
           const text = ids
             .map((id) => allPayments.get(id))
             .filter(Boolean)
@@ -240,10 +334,15 @@ export class AmazonService {
     }
   }
 
-  async link(groupId: string, paymentId: string, method: 'manual' | 'automatic' = 'manual'): Promise<void> {
+  async link(
+    groupId: string,
+    paymentId: string,
+    method: 'manual' | 'automatic' = 'manual',
+    scope = { payments: this.payments.value, banks: this.banks.value },
+  ): Promise<void> {
     this.requireUser();
-    const group = this.groups().find((group) => group.key === groupId);
-    const payment = this.payment(paymentId);
+    const group = groupBanks(scope.banks).find((group) => group.key === groupId);
+    const payment = scope.payments.find((p) => p.id === paymentId);
     if (!group || !payment || !isPostedGroup(group) || payment.instrumentKind !== 'card')
       throw new Error('Choose a posted bank transaction and a card payment.');
     if (this.linkedGroups(paymentId).some((other) => other.key !== groupId))
@@ -267,6 +366,7 @@ export class AmazonService {
         !isPostedGroup({ ...group, records: currentBanks })
       )
         throw new Error('The transaction group changed. Retry.');
+      if (method === 'automatic' && currentPayment.linkedTransactionPaths?.length) return;
       if (currentPayment.linkedTransactionPaths?.length && currentPayment.linkedGroupId !== groupId)
         throw new Error('This Amazon payment is already linked. Unlink it first.');
       if (
@@ -277,10 +377,8 @@ export class AmazonService {
       )
         return;
       if (method === 'automatic') {
-        const freshBanks = this.banks.value
-          .filter((r) => !refs.some((ref) => ref.path === r.path))
-          .concat(currentBanks);
-        const freshPayments = this.payments.value.filter((p) => p.id !== paymentId).concat(currentPayment);
+        const freshBanks = scope.banks.filter((r) => !refs.some((ref) => ref.path === r.path)).concat(currentBanks);
+        const freshPayments = scope.payments.filter((p) => p.id !== paymentId).concat(currentPayment);
         if (
           !automaticMatches(freshPayments, freshBanks).some(
             (match) => match.payment.id === paymentId && match.group.key === groupId,
@@ -290,7 +388,7 @@ export class AmazonService {
       }
       const ids = [...new Set(currentBanks.flatMap((record) => paymentIds(record.transaction)).concat(paymentId))];
       const searchText = ids
-        .map((id) => this.payment(id))
+        .map((id) => (id === paymentId ? payment : this.payment(id)))
         .filter(Boolean)
         .map((p) => this.paymentSearch(p))
         .join(' ');

@@ -112,6 +112,7 @@ export class DbService {
     this.monthYearSub = this.monthYear.subscribe((m) => {
       this.categories.next([]);
       this.transactions.next([]);
+      this.amazon?.setSelectedMonth(m.replace(/\//g, ""),[]);
       this.monthSummary.next('');
       const monthPK = m.replace(/\//g, '');
       this.createMonthIfNotExists(monthPK);
@@ -151,6 +152,7 @@ export class DbService {
       return d as ITransaction;
     });
     this.transactions.next(tmp);
+    this.amazon?.setSelectedMonth(this.getMonthPKValue(),tmp);
   }
 
   processCategories(data: DocumentData[]) {
@@ -544,6 +546,14 @@ export class DbService {
       array.push(item);
     }
     return array;
+  }
+
+  async matchImportedTransactions(month:string) {
+    try {
+      await this.amazon?.matchBankImport(month);
+    } catch {
+      this.amazon?.problem.next('Automatic matching could not finish. Retry Sync Amazon.');
+    }
   }
 
   transactionMonth(id: string): string | undefined {

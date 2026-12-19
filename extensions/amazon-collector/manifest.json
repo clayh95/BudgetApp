@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BudgetApp Amazon Collector",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Collect your Amazon.com payments and purchase details for BudgetApp.",
   "minimum_chrome_version": "120",
   "permissions": ["scripting", "storage"],

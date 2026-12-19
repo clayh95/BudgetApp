@@ -72,10 +72,12 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
             {{ group.records[0].month.slice(0, 2) }}/{{ group.records[0].month.slice(2) }}</small
           ><button mat-button [disabled]="busy" (click)="unlink(group.key)">Unlink</button>
         </div>
-        <p class="muted" *ngIf="!amazon.linkedGroups(p.id).length">No budget transaction linked.</p>
+        <p class="muted" *ngIf="!p.linkedTransactionPaths?.length && !amazon.linkedGroups(p.id).length">
+          No budget transaction linked.
+        </p>
         <button
           mat-stroked-button
-          *ngIf="!amazon.linkedGroups(p.id).length"
+          *ngIf="!p.linkedTransactionPaths?.length && !amazon.linkedGroups(p.id).length"
           [disabled]="busy || p.instrumentKind !== 'card'"
           (click)="link()"
         >
@@ -106,11 +108,32 @@ export class AmazonPurchaseDialogComponent {
     private editors: EditorDrawerService,
   ) {}
 
+  async ngOnInit() {
+    if (!this.payment?.linkedTransactionPaths?.length) return;
+    this.busy = true;
+    try {
+      await this.amazon.loadLinked(this.payment);
+    } catch {
+      this.error = 'Could not load the linked transaction.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
   get payment() {
     return this.amazon.payment(this.data.paymentId);
   }
 
   async link() {
+    this.busy = true;
+    try {
+      await this.amazon.loadRecentMonths();
+    } catch {
+      this.error = 'Could not load recent transactions.';
+      return;
+    } finally {
+      this.busy = false;
+    }
     await firstValueFrom(
       this.dialog
         .open(AmazonLinkDialogComponent, {

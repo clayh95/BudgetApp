@@ -236,10 +236,15 @@ export class CsvImportComponent {
   }
 
   async ImportSelected(selectedList) {
-    await selectedList.map(async t => {
-      await this.service.addDocument(t.value, collectionType.transactions);
-      this.importSummary.transactionsImported++;
-    });
+    const month = this.service.getMonthPKValue();
+    await Promise.all(selectedList.map(async t => {
+      if (await this.service.addDocument(t.value, collectionType.transactions, month)) {
+        this.importSummary.transactionsImported++;
+      }
+    }));
+    if (selectedList.some(t => /amazon|amzn/i.test(t.value.description))) {
+      await this.service.matchImportedTransactions(month);
+    }
     this.status = importStatus.complete;
   }
 

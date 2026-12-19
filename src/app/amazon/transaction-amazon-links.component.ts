@@ -49,7 +49,9 @@ export class TransactionAmazonLinksComponent {
   constructor(
     public amazon: AmazonService,
     private dialog: MatDialog,
-  ) {}
+  ) {
+    this.amazon.loadHistory();
+  }
 
   get groupId() {
     return this.records[0]?.xId || this.records[0]?.id;
