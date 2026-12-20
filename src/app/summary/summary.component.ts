@@ -9,6 +9,8 @@ import {
   ChangeDetectorRef,
   NgZone,
   ElementRef,
+  EmbeddedViewRef,
+  TemplateRef,
   ViewChild,
   HostListener,
 } from '@angular/core';
@@ -18,9 +20,8 @@ import { collectionType, ICategory, ITransaction } from '../core/dataTypes';
 import { default as _rollupMoment } from 'moment';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { AddTransactionComponent } from '../add-transaction/add-transaction.component';
-import { formatCurrency, getLocaleId } from '@angular/common';
 import { CategoryModalComponent } from '../category-modal/category-modal.component';
-import { getIcon, getPosNegColor } from '../core/utilities';
+import { getIcon } from '../core/utilities';
 import { CarryBalancesModalComponent } from '../carry-balances-modal/carry-balances-modal.component';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
 import { ConfirmModalButtons, ConfirmModalConfig } from '../core/dataTypes';
@@ -31,7 +32,7 @@ import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { SectionDrawerComponent } from '../section-drawer/section-drawer.component';
 import { buildSummary, SummaryView, isPending } from './summary-model';
 import { SummarySearchComponent } from './summary-search.component';
-import { SearchHighlightPipe } from './search-highlight.pipe';
+import { SearchHighlightPipe } from '../shared/search-highlight.pipe';
 import {
   SummarySearch,
   SummaryTransactionResult,
@@ -379,7 +380,8 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private connectionAnimationUntil = 0;
 
-  private transactionGhost: HTMLElement | null = null;
+  readonly dragPreview = viewChild.required<TemplateRef<{ $implicit: ITransaction }>>('dragPreview');
+  private transactionGhost: EmbeddedViewRef<{ $implicit: ITransaction }> | null = null;
 
   private dragTooltips = viewChildren(MatTooltip);
 
@@ -763,33 +765,17 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     this.draggedMonth = this.service.getMonthPKValue();
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', transaction.id);
-    this.transactionGhost?.remove();
-    const ghost = document.createElement('div');
-    ghost.className = 'transaction-drag-preview';
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.style.cssText =
-      'position:fixed;left:-1000px;top:0;display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center;width:240px;box-sizing:border-box;padding:8px 10px;border:1px solid #b9d4c2;border-radius:7px;background:white;color:#222;box-shadow:0 3px 10px #0003;font-family:Roboto,sans-serif;line-height:1.25;';
-    for (const [text, style] of [
-      [transaction.date, 'font-size:11px;color:#666;'],
-      [transaction.status || 'Posted', 'font-size:11px;color:#3b8d5f;'],
-      [formatCurrency(transaction.amount, 'en-US', '$', 'USD'), 'text-align:right;font-size:12px;font-weight:600;white-space:nowrap;'],
-      [
-        transaction.description,
-        'grid-column:1 / -1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',
-      ],
-    ]) {
-      const line = document.createElement('div');
-      line.textContent = text;
-      line.style.cssText = style;
-      ghost.appendChild(line);
-    }
+    this.transactionGhost?.destroy();
+    this.transactionGhost = this.dragPreview().createEmbeddedView({ $implicit: transaction });
+    this.transactionGhost.detectChanges();
+    const ghost = this.transactionGhost.rootNodes[0];
+    this.transactionGhost.onDestroy(() => ghost.remove());
     document.body.appendChild(ghost);
-    this.transactionGhost = ghost;
     event.dataTransfer.setDragImage?.(ghost, 8, 8);
   }
 
   endDrag() {
-    this.transactionGhost?.remove();
+    this.transactionGhost?.destroy();
     this.transactionGhost = null;
     this.dragged = null;
     this.dropKey = null;
@@ -836,18 +822,6 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
       { category: view.kind === 'uncategorized' ? '' : view.category.name },
       month,
     );
-  }
-
-  getColor(item: IReportCategory) {
-    return getPosNegColor(item.category.budgeted, item.category.spent);
-  }
-
-  getIncomeColor() {
-    if (this.actualIncome - (this.incomeData?.category.budgeted || 0) < 0) {
-      return 'red';
-    } else {
-      return 'green';
-    }
   }
 
   getIconFromUtils(description: string): string {
@@ -909,10 +883,10 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
 
-    const message = `Balance this category with ${formatCurrency(needed, getLocaleId('en-US'), '', 'USD')} from unbudgeted?`;
     const controlConfig: ConfirmModalConfig = {
       title: 'Balance from Unbudgeted',
-      message,
+      message: 'Transfer this amount from Unbudgeted to balance the category?',
+      amount: needed,
       buttons: [ConfirmModalButtons.yes, ConfirmModalButtons.no],
       matIconName: 'chevron_left',
     };
@@ -984,7 +958,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     this.endPaneDrag();
     if (this.connectionFrame !== null) cancelAnimationFrame(this.connectionFrame);
     this.connectionFrame = null;
-    this.transactionGhost?.remove();
+    this.transactionGhost?.destroy();
     if (this.service.beforeMonthChange === this.monthGuard) this.service.beforeMonthChange = null;
     this.catsTrans?.unsubscribe();
     this.subscriptions.unsubscribe();

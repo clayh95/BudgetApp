@@ -1,6 +1,6 @@
 import { buildSummary } from './summary-model';
 import { emptySummarySearch, searchSummary, transactionSearchText } from './summary-search';
-import { SearchHighlightPipe } from './search-highlight.pipe';
+import { SearchHighlightPipe } from '../shared/search-highlight.pipe';
 import { ICategory, ITransaction } from '../core/dataTypes';
 
 const categories: ICategory[] = ['Groceries', 'Income', 'Empty'].map((name) => ({

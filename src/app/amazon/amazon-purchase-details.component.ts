@@ -21,7 +21,7 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
       <div class="details-values">
         <div>
           <small>Amazon {{ p.type }} · {{ p.date | date: 'MMM d, y' }}</small
-          ><strong>{{ amount(p) | currency }}</strong>
+          ><strong><app-money [amount]="amount(p)" /></strong>
         </div>
         <div><small>Payment method</small>{{ p.instrumentName }} {{ p.lastFour ? '•••• ' + p.lastFour : '' }}</div>
       </div>
@@ -29,7 +29,8 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
         <h3>Order …{{ reference.orderId.slice(-4) }}</h3>
         <ng-container *ngIf="amazon.order(reference.orderId) as order; else unavailable">
           <p class="muted">
-            Placed {{ order.orderDate | date: 'MMM d, y' }} · Order total {{ order.summary['total'] / 100 | currency }}
+            Placed {{ order.orderDate | date: 'MMM d, y' }} · Order total
+            <app-money [amount]="order.summary['total'] / 100" variant="neutral" />
           </p>
           <p class="warning">Full order — items for this payment unconfirmed</p>
           <div class="item" *ngFor="let item of order.items">
@@ -39,19 +40,23 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
                 >{{ item.quantity === null ? 'Quantity unavailable' : 'Quantity ' + item.quantity
                 }}{{ item.refundStatus ? ' · Refunded' : '' }}</small
               ></span
-            ><span>{{
-              item.unitPriceMinorUnits === null ? 'Price unavailable' : (item.unitPriceMinorUnits / 100 | currency)
-            }}</span>
+            ><span>
+              @if (item.unitPriceMinorUnits === null) {
+                Price unavailable
+              } @else {
+                <app-money [amount]="item.unitPriceMinorUnits / 100" variant="neutral" />
+              }
+            </span>
           </div>
           <details>
             <summary>Order totals</summary>
             <div class="item" *ngFor="let total of order.summary | keyvalue">
               <span>{{ total.key }}</span
-              ><span>{{ total.value / 100 | currency }}</span>
+              ><span><app-money [amount]="total.value / 100" variant="neutral" /></span>
             </div>
             <div class="item" *ngFor="let total of order.otherTotals">
               <span>{{ total.label }}</span
-              ><span>{{ total.amountMinorUnits / 100 | currency }}</span>
+              ><span><app-money [amount]="total.amountMinorUnits / 100" variant="neutral" /></span>
             </div>
           </details>
         </ng-container>
@@ -70,7 +75,8 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
         </p>
         <div class="linked-record" *ngFor="let group of groups">
           <button mat-button (click)="openBank(group)">
-            {{ group.records[0].transaction.description }} · {{ group.amountMinorUnits / 100 | currency }}</button
+            {{ group.records[0].transaction.description }} ·
+            <app-money [amount]="group.amountMinorUnits / 100" /></button
           ><small
             >{{ group.records[0].transaction.date }} · {{ group.records.map(category).join(', ') }} ·
             {{ group.records[0].month.slice(0, 2) }}/{{ group.records[0].month.slice(2) }}</small

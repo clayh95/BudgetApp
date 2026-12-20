@@ -75,6 +75,8 @@ export enum saveState {
 }
 
 export class ConfirmModalConfig {
+  amount?: number;
+
   title: string;
 
   message: string;

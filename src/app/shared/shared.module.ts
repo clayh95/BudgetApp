@@ -1,3 +1,4 @@
+import { MoneyComponent } from './money.component';
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -34,6 +35,7 @@ import { PickerModule } from '@ctrl/ngx-emoji-mart';
 @NgModule({
   imports: [
     CommonModule,
+    MoneyComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterModule,
@@ -69,6 +71,7 @@ import { PickerModule } from '@ctrl/ngx-emoji-mart';
   ],
   exports: [
     CommonModule,
+    MoneyComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterModule,

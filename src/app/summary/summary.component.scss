@@ -52,9 +52,6 @@ h2 {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.overview-totals strong:not(.amount-chip) {
-  padding-block: 4px;
-}
 .overview-actions {
   display: flex;
   align-items: center;
@@ -94,7 +91,7 @@ h2 {
     grid-row: 1;
   }
   .overview-totals {
-    gap: clamp(6px, 3vw, 18px);
+    gap: clamp(4px, 1.5vw, 12px);
     flex-wrap: wrap;
   }
   .overview-totals strong {
@@ -388,9 +385,6 @@ h2 {
 .red {
   color: #c62828 !important;
 }
-.green {
-  color: #3a8d5f !important;
-}
 .orange {
   color: #d17800 !important;
 }
@@ -508,18 +502,6 @@ h2 {
   font-size: 14px;
   display: inline-block;
 }
-.amount-chip {
-  padding: 4px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.amount-chip.green {
-  background: rgba(58, 141, 95, 0.1);
-}
-.amount-chip.red {
-  background: rgba(198, 40, 40, 0.1);
-}
-
 .transaction-row.has-drag-handle .transaction-notes {
   margin-left: 64px;
 }
@@ -543,4 +525,39 @@ h2 {
   outline: 2px solid #3b8d5f;
   outline-offset: -2px;
   background: #edf6f0;
+}
+
+.transaction-drag-preview {
+  position: fixed;
+  left: -1000px;
+  top: 0;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  width: 240px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #b9d4c2;
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 3px 10px #0003;
+  color: #666;
+  font-size: 11px;
+  line-height: 1.25;
+  .preview-status {
+    color: #3b8d5f;
+  }
+  app-money {
+    justify-self: end;
+    font-size: 12px;
+  }
+  .preview-description {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: #222;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

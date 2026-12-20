@@ -21,9 +21,15 @@
   </button>
   <hr />
   <button mat-menu-item *ngFor="let balance of balances" (click)="goToLink('https://www.wellsfargo.com')">
-    <span
-      >{{ balance.key }}: <b>{{ balance.value }}</b></span
-    >
+    @let amount = balanceAmount(balance.value);
+    <span>
+      {{ balance.key }}:
+      @if (amount !== null) {
+        <app-money [amount]="amount" variant="neutral" />
+      } @else {
+        {{ balance.value }}
+      }
+    </span>
     <span
       ><mat-icon *ngIf="nonZeroBalance && balance.key == 'Credit Card'" class="badge"
         >notification_important</mat-icon

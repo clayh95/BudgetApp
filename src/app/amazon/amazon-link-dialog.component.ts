@@ -15,7 +15,9 @@ import { bankDate, isPostedGroup } from './amazon.logic';
       <button mat-icon-button mat-dialog-close aria-label="Close link dialog"><mat-icon>close</mat-icon></button>
     </div>
     <mat-dialog-content>
-      <p class="context">{{ context }}</p>
+      @if (context; as source) {
+        <p class="context">{{ source.title }} · <app-money [amount]="source.amount" /></p>
+      }
       <mat-form-field class="full"
         ><mat-label>Search {{ data.mode === 'payment' ? 'Amazon purchases' : 'bank transactions' }}</mat-label>
         <mat-icon matPrefix>search</mat-icon
@@ -61,7 +63,7 @@ import { bankDate, isPostedGroup } from './amazon.logic';
             ><strong>{{ row.title }}</strong
             ><small>{{ row.subtitle }}</small
             ><small *ngIf="row.disabled">{{ row.disabled }}</small></span
-          ><strong>{{ row.value | currency }}</strong>
+          ><strong><app-money [amount]="row.value" /></strong>
         </button>
         <p class="empty" *ngIf="!rows.length">No matching records.</p>
       </div>
@@ -104,10 +106,10 @@ export class AmazonLinkDialogComponent {
   get context() {
     if (this.data.mode === 'payment') {
       const group = this.amazon.groups().find((g) => g.key === this.data.groupId);
-      return group ? `${group.records[0].transaction.description} · $${(group.amountMinorUnits / 100).toFixed(2)}` : '';
+      return group ? { title: group.records[0].transaction.description, amount: group.amountMinorUnits / 100 } : null;
     }
     const p = this.amazon.payment(this.data.paymentId);
-    return p ? `Amazon ${p.type} · $${signedAmazonAmount(p).toFixed(2)} · ${p.date}` : '';
+    return p ? { title: `Amazon ${p.type} · ${p.date}`, amount: signedAmazonAmount(p) } : null;
   }
 
   get rows(): {

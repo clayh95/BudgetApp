@@ -89,7 +89,7 @@ interface PurchaseRow {
             >
             <ng-container matColumnDef="amount"
               ><th mat-header-cell *matHeaderCellDef mat-sort-header>Amount</th>
-              <td mat-cell *matCellDef="let row">{{ row.amount | currency }}</td></ng-container
+              <td mat-cell *matCellDef="let row"><app-money [amount]="row.amount" /></td></ng-container
             >
             <ng-container matColumnDef="linked"
               ><th mat-header-cell *matHeaderCellDef>Budget transaction</th>

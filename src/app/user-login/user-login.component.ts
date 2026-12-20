@@ -1,3 +1,4 @@
+import { parseMoney } from '../core/utilities';
 import { Component, OnInit } from '@angular/core';
 import { AuthService } from '../core/auth.service';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -14,6 +15,8 @@ import packageJson from '../../../package.json';
   styleUrls: ['./user-login.component.scss'],
 })
 export class UserLoginComponent implements OnInit {
+  readonly balanceAmount = parseMoney;
+
   constructor(
     public authService: AuthService,
     private sanitized: DomSanitizer,

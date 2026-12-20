@@ -66,7 +66,7 @@ describe('Summary browser', () => {
       component.actualIncome = income;
       fixture.changeDetectorRef.markForCheck();
       fixture.detectChanges();
-      const chip = fixture.nativeElement.querySelector('.overview-totals .amount-chip');
+      const chip = fixture.nativeElement.querySelector('.unbudgeted .amount-chip');
       expect(chip.classList.contains('green')).toBe(income >= 100);
       expect(chip.classList.contains('red')).toBe(income < 100);
     }

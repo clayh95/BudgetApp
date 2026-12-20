@@ -137,7 +137,7 @@
               >{{ result.view.kind === 'pending' ? ' · Pending' : '' }}</small
             ></span
           >
-          <strong [innerHTML]="result.transaction.amount | currency | searchHighlight: search.query"></strong>
+          <app-money [amount]="result.transaction.amount" [highlight]="search.query" />
         </button>
       </section>
       <p class="hint" role="status" *ngIf="active && !count">No matching transactions.</p>

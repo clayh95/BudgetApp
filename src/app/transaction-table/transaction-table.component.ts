@@ -400,13 +400,6 @@ export class TransactionTableComponent implements AfterViewInit {
     return null;
   }
 
-  getTotalColor(): string {
-    if (this.dataSource) {
-      return this.dataSource.total > -1 ? '#3a8d5f' : 'orangered';
-    }
-    return null;
-  }
-
   getIconFromUtils(description: string): string {
     return getIcon(description, this.Tsvc.vendorMappings.getValue() || []);
   }

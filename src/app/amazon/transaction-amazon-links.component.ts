@@ -24,7 +24,7 @@ import { paymentIds, signedAmazonAmount } from './amazon.models';
       <p class="muted" *ngIf="pending">Amazon matching is available for posted transactions.</p>
       <div class="linked-record" *ngFor="let p of linked">
         <button mat-button (click)="purchaseRequested.emit(p.id)" [disabled]="busy">{{ title(p.id) }}</button
-        ><small>{{ p.date | date: 'MMM d, y' }} · {{ p.type }} · {{ amount(p) | currency }}</small
+        ><small>{{ p.date | date: 'MMM d, y' }} · {{ p.type }} · <app-money [amount]="amount(p)" /></small
         ><button mat-button [disabled]="disabled || busy" (click)="unlink(p.id)">Unlink</button>
       </div>
       <p class="muted" *ngIf="!linked.length">No Amazon charge linked.</p>

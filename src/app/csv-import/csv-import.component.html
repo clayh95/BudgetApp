@@ -44,7 +44,7 @@
                                     <div class="transaction-list-item">
                                         <div class="top-line">
                                             <div class="transaction-date">{{t.date}}</div>
-                                            <div class="transaction-amount">{{t.amount | currency}}</div>
+                                            <div class="transaction-amount"><app-money [amount]="t.amount" /></div>
                                         </div>
                                         <div class="bottom-line transaction-description">
                                             {{t.description}}
@@ -61,7 +61,7 @@
                                     <div class="transaction-list-item">
                                         <div class="top-line">
                                             <div class="transaction-date">{{t.date}}</div>
-                                            <div class="transaction-amount">{{t.amount | currency}}</div>
+                                            <div class="transaction-amount"><app-money [amount]="t.amount" /></div>
                                         </div>
                                         <div class="bottom-line transaction-description">
                                             {{t.description}}

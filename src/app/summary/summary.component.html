@@ -14,17 +14,14 @@
     <div class="overview-budget">
       <div class="overview-totals">
         <div>
-          <span>Budgeted</span><strong>{{ totalBudgeted | currency }}</strong>
+          <span>Budgeted</span><strong><app-money [amount]="totalBudgeted" variant="neutral" /></strong>
         </div>
         <div>
-          <span>Income</span><strong>{{ actualIncome | currency }}</strong>
+          <span>Income</span><strong><app-money [amount]="actualIncome" /></strong>
         </div>
         <div>
-          @let unbudgeted = getUnbudgetedAmount();
           <span>Unbudgeted</span>
-          <strong class="amount-chip" [class.red]="unbudgeted < 0" [class.green]="unbudgeted >= 0">
-            {{ unbudgeted | currency }}
-          </strong>
+          <strong class="unbudgeted"><app-money [amount]="getUnbudgetedAmount()" /></strong>
         </div>
       </div>
     </div>
@@ -121,7 +118,12 @@
           <circle [attr.cx]="line.x2" [attr.cy]="line.y2" r="3" fill="currentColor"></circle>
         </g>
       </svg>
-      <mat-card class="category-list" role="region" aria-label="Categories" [class.mobile-hidden]="isMobile && mobileDetail">
+      <mat-card
+        class="category-list"
+        role="region"
+        aria-label="Categories"
+        [class.mobile-hidden]="isMobile && mobileDetail"
+      >
         <div class="category-list-heading" *ngIf="searchActive">
           <p class="search-match-count" role="status" aria-live="polite">
             {{ matchCount }} matching {{ matchCount === 1 ? 'transaction' : 'transactions' }}
@@ -154,33 +156,25 @@
             <mat-icon class="pending-icon" *ngIf="view.kind === 'pending'">schedule</mat-icon>
             <span class="category-label"
               ><span class="category-name" [innerHTML]="view.category.name | searchHighlight: search.query"></span>
-              <small class="category-budget" *ngIf="view.kind === 'category'">{{
-                view.category.budgeted | currency
-              }}</small>
+              <small class="category-budget" *ngIf="view.kind === 'category'"
+                ><app-money [amount]="view.category.budgeted" variant="neutral"
+              /></small>
               <small *ngIf="view.kind === 'uncategorized'">Needs a category</small>
               <small *ngIf="view.kind === 'pending'">Awaiting posting</small>
-              <small class="category-budget" *ngIf="view.kind === 'income'">{{
-                view.category.budgeted | currency
-              }}</small>
+              <small class="category-budget" *ngIf="view.kind === 'income'"
+                ><app-money [amount]="view.category.budgeted" variant="neutral"
+              /></small>
             </span>
             <span class="category-value">
               <span *ngIf="view.kind === 'pending' || view.kind === 'uncategorized'">{{
                 view.transactions.length
               }}</span>
-              <span
-                class="category-amount amount-chip"
+              <app-money
+                class="category-amount"
                 *ngIf="view.kind === 'category'"
-                [class.red]="view.category.budgeted - view.category.spent < 0"
-                [class.green]="view.category.budgeted - view.category.spent >= 0"
-                >{{ view.category.budgeted - view.category.spent | currency }}</span
-              >
-              <span
-                class="category-amount amount-chip"
-                *ngIf="view.kind === 'income'"
-                [class.red]="actualIncome < 0"
-                [class.green]="actualIncome >= 0"
-                >{{ actualIncome | currency }}</span
-              >
+                [amount]="view.category.budgeted - view.category.spent"
+              />
+              <app-money class="category-amount" *ngIf="view.kind === 'income'" [amount]="actualIncome" />
             </span>
           </button>
           <p class="no-search-results" *ngIf="searchActive && !categoryViews.length">No matching categories.</p>
@@ -265,19 +259,20 @@
               </button>
             </div>
             <div class="pane-summary" *ngIf="view.kind === 'category'">
-              <strong [class]="getColor(view)">{{ view.category.budgeted - view.category.spent | currency }}</strong>
+              <strong><app-money [amount]="view.category.budgeted - view.category.spent" /></strong>
               left
               <small
-                >{{ view.category.budgeted | currency }} budgeted ·
-                {{ (view.category.spent < 0 ? 0 : view.category.spent) | currency }} spent</small
+                ><app-money [amount]="view.category.budgeted" variant="neutral" /> budgeted ·
+                <app-money [amount]="view.category.spent < 0 ? 0 : view.category.spent" variant="neutral" />
+                spent</small
               >
             </div>
             <div class="pane-summary" *ngIf="view.kind === 'income'">
-              <strong [class]="getIncomeColor()">{{ actualIncome | currency }}</strong> received
-              <small>{{ view.category.budgeted | currency }} expected</small>
+              <strong><app-money [amount]="actualIncome" /></strong> received
+              <small><app-money [amount]="view.category.budgeted" variant="neutral" /> expected</small>
             </div>
             <div class="pane-summary" *ngIf="view.kind === 'pending'">
-              <strong>{{ totalPending | currency }}</strong> pending · {{ pendingTransactions.length }} charges
+              <strong><app-money [amount]="totalPending" /></strong> pending · {{ pendingTransactions.length }} charges
             </div>
             <div class="pane-summary" *ngIf="view.kind === 'uncategorized'">
               {{ uncategorizedCount }} transactions to categorize
@@ -348,10 +343,7 @@
                   >{{ isPendingTransaction(trans) ? 'schedule' : 'check_circle_outline' }}</mat-icon
                 >
               </span>
-              <strong
-                class="transaction-amount"
-                [innerHTML]="trans.amount | currency | searchHighlight: search.query"
-              ></strong>
+              <app-money class="transaction-amount" [amount]="trans.amount" [highlight]="search.query" />
               <small
                 class="transaction-notes"
                 *ngIf="trans.notes"
@@ -368,3 +360,12 @@
     </div>
   </div>
 </div>
+
+<ng-template #dragPreview let-transaction>
+  <div class="transaction-drag-preview" aria-hidden="true">
+    <span>{{ transaction.date }}</span>
+    <span class="preview-status">{{ transaction.status || 'Posted' }}</span>
+    <app-money [amount]="transaction.amount" />
+    <span class="preview-description">{{ transaction.description }}</span>
+  </div>
+</ng-template>
