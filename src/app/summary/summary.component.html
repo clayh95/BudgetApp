@@ -78,6 +78,7 @@
         <app-add-transaction
           *ngIf="drawerKind === 'transaction'"
           [initialData]="transactionDraft"
+          (purchaseRequested)="openPurchase($event)"
           (saved)="editorFinished()"
           (dismiss)="requestCloseDrawer()"
         ></app-add-transaction>

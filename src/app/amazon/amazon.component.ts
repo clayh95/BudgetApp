@@ -1,5 +1,4 @@
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
@@ -9,7 +8,7 @@ import { SharedModule } from '../shared/shared.module';
 import { AmazonService } from './amazon.service';
 import { AmazonBridgeService } from './amazon-bridge.service';
 import { AmazonPayment, signedAmazonAmount } from './amazon.models';
-import { AmazonPurchaseDialogComponent } from './amazon-purchase-dialog.component';
+import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 
 interface PurchaseRow {
   payment: AmazonPayment;
@@ -196,7 +195,7 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
     public amazon: AmazonService,
     db: DbService,
     private bridge: AmazonBridgeService,
-    private dialog: MatDialog,
+    private editors: EditorDrawerService,
     private changeDetector: ChangeDetectorRef,
   ) {
     this.extensionId = bridge.extensionId;
@@ -278,12 +277,7 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
   }
 
   details(paymentId: string) {
-    this.dialog.open(AmazonPurchaseDialogComponent, {
-      width: '700px',
-      maxWidth: '96vw',
-      autoFocus: false,
-      data: { paymentId },
-    });
+    return this.editors.openPurchase(paymentId);
   }
 
   async connect() {

@@ -1,3 +1,4 @@
+import { AmazonPurchaseDetailsComponent } from '../amazon/amazon-purchase-details.component';
 import { viewChild } from '@angular/core';
 import { Component, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -15,7 +16,13 @@ import { DbService } from '../core/db.service';
 @Component({
   selector: 'app-editor-drawer',
   standalone: true,
-  imports: [SharedModule, SectionDrawerComponent, CategoryModalComponent, AddTransactionComponent],
+  imports: [
+    SharedModule,
+    SectionDrawerComponent,
+    CategoryModalComponent,
+    AddTransactionComponent,
+    AmazonPurchaseDetailsComponent,
+  ],
   template: `
     <app-section-drawer
       [opened]="editors.opened"
@@ -25,8 +32,16 @@ import { DbService } from '../core/db.service';
       (closeRequested)="close()"
     >
       <h2 drawer-header>{{ title }}</h2>
-      <div drawer-header-actions><ng-container *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate"></ng-container></div>
+      <div drawer-header-actions>
+        <ng-container
+          *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate"
+        ></ng-container>
+      </div>
       <div drawer-body>
+        <app-amazon-purchase-details
+          *ngIf="editors.purchaseId() as paymentId"
+          [paymentId]="paymentId"
+        ></app-amazon-purchase-details>
         <app-category-modal
           *ngIf="editors.category"
           [initialData]="editors.category"
@@ -36,6 +51,7 @@ import { DbService } from '../core/db.service';
         <app-add-transaction
           *ngIf="editors.transactions"
           [initialData]="editors.transactions"
+          (purchaseRequested)="editors.openPurchase($event)"
           (saved)="editors.finish()"
           (dismiss)="close()"
         ></app-add-transaction>
@@ -68,8 +84,11 @@ export class EditorDrawerComponent implements OnDestroy {
   private monthGuard = async () =>
     (await this.close()) && (!this.previousMonthGuard || (await this.previousMonthGuard()));
   get title() {
+    if (this.editors.purchaseId()) return 'Amazon purchase details';
     if (this.editors.category) return this.editors.category.id === undefined ? 'New category' : 'Edit category';
-    return this.editors.transactions?.[0] && this.editors.transactions[0].id === undefined ? 'New transaction' : 'Edit transaction';
+    return this.editors.transactions?.[0] && this.editors.transactions[0].id === undefined
+      ? 'New transaction'
+      : 'Edit transaction';
   }
   constructor(
     public editors: EditorDrawerService,

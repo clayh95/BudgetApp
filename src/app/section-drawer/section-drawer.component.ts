@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 import { MatDrawer } from '@angular/material/sidenav';
 import { SharedModule } from '../shared/shared.module';
 
@@ -22,7 +22,7 @@ import { SharedModule } from '../shared/shared.module';
       [disableClose]="true"
       [style.--drawer-accent]="accent"
       [class.full-width]="fullWidth"
-      [attr.aria-label]="label"
+      [attr.aria-label]="heading"
       role="dialog"
       [attr.aria-modal]="opened ? true : null"
       (closed)="closed.emit()"
@@ -36,7 +36,7 @@ import { SharedModule } from '../shared/shared.module';
             <mat-icon>close</mat-icon>
           </button>
         </header>
-        <div class="drawer-body"><ng-content select="[drawer-body]"></ng-content></div>
+        <div class="drawer-body" #body><ng-content select="[drawer-body]"></ng-content></div>
         <footer><ng-content select="[drawer-actions]"></ng-content></footer>
       </div>
     </mat-drawer>
@@ -143,7 +143,12 @@ import { SharedModule } from '../shared/shared.module';
 export class SectionDrawerComponent {
   @Input() opened = false;
   @Input() fullWidth = false;
-  @Input() label = 'Details';
+  @ViewChild('body') body?: ElementRef<HTMLElement>;
+  @Input() set label(value: string) {
+    this.heading = value;
+    if (this.body) this.body.nativeElement.scrollTop = 0;
+  }
+  heading = 'Details';
   @Input() accent = '#3b8d5f';
   @Output() closed = new EventEmitter<void>();
   @Output() closeRequested = new EventEmitter<void>();

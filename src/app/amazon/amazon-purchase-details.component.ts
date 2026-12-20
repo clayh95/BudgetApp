@@ -1,5 +1,5 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { ChangeDetectorRef, Component, inject, Input } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom, map } from 'rxjs';
 import { Router } from '@angular/router';
 import { SharedModule } from '../shared/shared.module';
@@ -12,16 +12,12 @@ import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
 import { signedAmazonAmount, BankGroup } from './amazon.models';
 
 @Component({
-  selector: 'app-amazon-purchase-dialog',
+  selector: 'app-amazon-purchase-details',
   standalone: true,
   imports: [SharedModule],
   styleUrls: ['./amazon-dialogs.scss'],
   template: `
-    <div class="dialog-heading">
-      <h2 mat-dialog-title>Amazon purchase details</h2>
-      <button mat-icon-button mat-dialog-close aria-label="Close purchase details"><mat-icon>close</mat-icon></button>
-    </div>
-    <mat-dialog-content *ngIf="payment as p">
+    <ng-container *ngIf="payment as p; else unavailablePayment">
       <div class="details-values">
         <div>
           <small>Amazon {{ p.type }} · {{ p.date | date: 'MMM d, y' }}</small
@@ -80,9 +76,7 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
             {{ group.records[0].month.slice(0, 2) }}/{{ group.records[0].month.slice(2) }}</small
           ><button mat-button [disabled]="busy" (click)="unlink(group.key)">Unlink</button>
         </div>
-        <p class="muted" *ngIf="!p.linkedTransactionPaths?.length && !groups.length">
-          No budget transaction linked.
-        </p>
+        <p class="muted" *ngIf="!p.linkedTransactionPaths?.length && !groups.length">No budget transaction linked.</p>
         <button
           mat-stroked-button
           *ngIf="!p.linkedTransactionPaths?.length && !groups.length"
@@ -92,11 +86,12 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
           <mat-icon>link</mat-icon>Link transaction
         </button>
       </section>
-      <p role="alert" class="error" *ngIf="error">{{ error }}</p> </mat-dialog-content
-    ><mat-dialog-actions align="end"><button mat-button mat-dialog-close>Done</button></mat-dialog-actions>
+      <p role="alert" class="error" *ngIf="error">{{ error }}</p>
+    </ng-container>
+    <ng-template #unavailablePayment><p role="status">Purchase unavailable.</p></ng-template>
   `,
 })
-export class AmazonPurchaseDialogComponent {
+export class AmazonPurchaseDetailsComponent {
   busy = false;
 
   error = '';
@@ -105,17 +100,16 @@ export class AmazonPurchaseDialogComponent {
 
   category = (record: any) => record.transaction.category || 'Uncategorized';
 
-  private data = inject<{ paymentId: string }>(MAT_DIALOG_DATA);
+  @Input({ required: true }) paymentId: string;
 
   private changeDetector = inject(ChangeDetectorRef);
 
   readonly amazon = inject(AmazonService);
 
-  readonly linkedGroups$ = this.amazon.banks.pipe(map(() => this.amazon.linkedGroups(this.data.paymentId)));
+  readonly linkedGroups$ = this.amazon.banks.pipe(map(() => this.amazon.linkedGroups(this.paymentId)));
 
   constructor(
     private dialog: MatDialog,
-    private ref: MatDialogRef<AmazonPurchaseDialogComponent>,
     private router: Router,
     private db: DbService,
     private editors: EditorDrawerService,
@@ -135,7 +129,7 @@ export class AmazonPurchaseDialogComponent {
   }
 
   get payment() {
-    return this.amazon.payment(this.data.paymentId);
+    return this.amazon.payment(this.paymentId);
   }
 
   async link() {
@@ -149,13 +143,14 @@ export class AmazonPurchaseDialogComponent {
       this.busy = false;
       this.changeDetector.markForCheck();
     }
+    if (!this.editors.opened || this.editors.purchaseId() !== this.paymentId) return;
     await firstValueFrom(
       this.dialog
         .open(AmazonLinkDialogComponent, {
           width: '660px',
           maxWidth: '96vw',
           autoFocus: false,
-          data: { mode: 'bank', paymentId: this.data.paymentId },
+          data: { mode: 'bank', paymentId: this.paymentId },
         })
         .afterClosed(),
     );
@@ -165,7 +160,7 @@ export class AmazonPurchaseDialogComponent {
     this.busy = true;
     this.error = '';
     try {
-      await this.amazon.unlink(groupId, this.data.paymentId);
+      await this.amazon.unlink(groupId, this.paymentId);
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'Could not unlink.';
     } finally {
@@ -192,10 +187,7 @@ export class AmazonPurchaseDialogComponent {
       });
       if (!(await firstValueFrom(confirmation.afterClosed()))) return;
       if (!(await this.db.requestMonthChange(target))) return;
-    } else if (!(await this.editors.requestClose())) {
-      return;
     }
-    this.ref.close();
     if (switchMonth && !(await this.router.navigate(['/transactions']))) return;
     await this.editors.openTransactions(group.records.map((record) => record.transaction));
   }

@@ -5,7 +5,6 @@ import { SharedModule } from '../shared/shared.module';
 import { ITransaction } from '../core/dataTypes';
 import { AmazonService } from './amazon.service';
 import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
-import { AmazonPurchaseDialogComponent } from './amazon-purchase-dialog.component';
 import { paymentIds, signedAmazonAmount } from './amazon.models';
 
 @Component({
@@ -24,7 +23,7 @@ import { paymentIds, signedAmazonAmount } from './amazon.models';
       <p class="muted" *ngIf="disabled">Save transaction changes before linking purchases.</p>
       <p class="muted" *ngIf="pending">Amazon matching is available for posted transactions.</p>
       <div class="linked-record" *ngFor="let p of linked">
-        <button mat-button (click)="details(p.id)" [disabled]="disabled">{{ title(p.id) }}</button
+        <button mat-button (click)="purchaseRequested.emit(p.id)" [disabled]="busy">{{ title(p.id) }}</button
         ><small>{{ p.date | date: 'MMM d, y' }} · {{ p.type }} · {{ amount(p) | currency }}</small
         ><button mat-button [disabled]="disabled || busy" (click)="unlink(p.id)">Unlink</button>
       </div>
@@ -37,6 +36,8 @@ export class TransactionAmazonLinksComponent {
   @Input() records: ITransaction[] = [];
 
   @Input() disabled = false;
+
+  @Output() purchaseRequested = new EventEmitter<string>();
 
   @Output() linksChanged = new EventEmitter<void>();
 
@@ -90,20 +91,6 @@ export class TransactionAmazonLinksComponent {
         .afterClosed(),
     );
     if (result) this.linksChanged.emit();
-  }
-
-  async details(id: string) {
-    await firstValueFrom(
-      this.dialog
-        .open(AmazonPurchaseDialogComponent, {
-          width: '700px',
-          maxWidth: '96vw',
-          autoFocus: false,
-          data: { paymentId: id },
-        })
-        .afterClosed(),
-    );
-    this.linksChanged.emit();
   }
 
   async unlink(id: string) {

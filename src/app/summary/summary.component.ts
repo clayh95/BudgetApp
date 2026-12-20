@@ -27,6 +27,7 @@ import { ConfirmModalButtons, ConfirmModalConfig } from '../core/dataTypes';
 const moment = _rollupMoment;
 import { SharedModule } from '../shared/shared.module';
 import { ActivatedRoute } from '@angular/router';
+import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { SectionDrawerComponent } from '../section-drawer/section-drawer.component';
 import { buildSummary, SummaryView, isPending } from './summary-model';
 import { SummarySearchComponent } from './summary-search.component';
@@ -61,6 +62,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private route: ActivatedRoute,
+    private editors: EditorDrawerService,
   ) {}
 
   catsTrans: Subscription;
@@ -233,7 +235,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
 
   @ViewChild('workspaceRoot', { static: true, read: ElementRef }) workspaceRoot: ElementRef<HTMLElement>;
 
-  private monthGuard = () => this.canDeactivate();
+  private monthGuard = () => this.requestCloseDrawer();
 
   ngOnInit() {
     this.service.beforeMonthChange = this.monthGuard;
@@ -653,15 +655,19 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     this.transactionDraft = null;
     const trigger = this.drawerTrigger;
     setTimeout(() => {
-      if (this.drawerKind) return;
+      if (this.drawerKind || this.editors.opened) return;
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
       else
         this.workspaceRoot?.nativeElement.querySelector<HTMLElement>('.pane-heading')?.focus({ preventScroll: true });
     });
   }
 
+  async openPurchase(paymentId: string) {
+    if (await this.requestCloseDrawer()) await this.editors.openPurchase(paymentId);
+  }
+
   async canDeactivate(): Promise<boolean> {
-    return this.requestCloseDrawer();
+    return (await this.requestCloseDrawer()) && this.editors.requestClose();
   }
 
   @HostListener('window:beforeunload', ['$event']) guardBrowserExit(event: BeforeUnloadEvent) {

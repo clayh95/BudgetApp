@@ -1,5 +1,7 @@
+import { By } from '@angular/platform-browser';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideMomentDateAdapter } from '@angular/material-moment-adapter';
 import { Router } from '@angular/router';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
@@ -7,9 +9,11 @@ import { BankGroup } from './amazon.models';
 import { BehaviorSubject, of } from 'rxjs';
 import { DbService } from '../core/db.service';
 import { MonthYearPickerComponent } from '../month-year-picker/month-year-picker.component';
+import { EditorDrawerComponent } from '../section-drawer/editor-drawer.component';
+import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
 import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { AmazonBridgeService } from './amazon-bridge.service';
-import { AmazonPurchaseDialogComponent } from './amazon-purchase-dialog.component';
+import { AmazonPurchaseDetailsComponent } from './amazon-purchase-details.component';
 import { AmazonComponent } from './amazon.component';
 import { AmazonService } from './amazon.service';
 
@@ -45,8 +49,8 @@ describe('Amazon purchase navigation', () => {
     banks = new BehaviorSubject<(typeof group)[]>([]);
     TestBed.configureTestingModule({
       providers: [
+        provideNoopAnimations(),
         provideMomentDateAdapter(),
-        { provide: MAT_DIALOG_DATA, useValue: { paymentId: payment.id } },
         EditorDrawerService,
         { provide: AmazonBridgeService, useValue: {} },
         {
@@ -68,33 +72,71 @@ describe('Amazon purchase navigation', () => {
     });
   });
 
-  function setupNavigation(answer: boolean) {
+  async function setupNavigation(answer: boolean) {
     const db = TestBed.inject(DbService);
     db.requestMonthChange = vi.fn().mockResolvedValue(true);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const fixture = TestBed.createComponent(AmazonPurchaseDialogComponent);
+    const fixture = TestBed.createComponent(AmazonPurchaseDetailsComponent);
+    fixture.componentRef.setInput('paymentId', payment.id);
     const confirm = vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(answer),
     } as MatDialogRef<ConfirmModalComponent>);
     const editors = TestBed.inject(EditorDrawerService);
-    const close = TestBed.inject(MatDialogRef).close;
+    await editors.openPurchase(payment.id);
     const dialog = fixture.componentInstance;
-    return { db, navigate, confirm, editors, close, open: () => dialog.openBank(group) };
+    return { db, navigate, confirm, editors, open: () => dialog.openBank(group) };
   }
 
+  it('keeps linking modal and replaces the transaction editor when its purchase is clicked', async () => {
+    const fixture = TestBed.createComponent(EditorDrawerComponent);
+    const editors = fixture.componentInstance.editors;
+    await editors.openTransactions([
+      { ...group.records[0].transaction, date: '12/30/2025', amazonPaymentIds: [payment.id] },
+    ]);
+    fixture.detectChanges(false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement;
+    const links = fixture.debugElement.query(By.css('app-transaction-amazon-links'));
+    const modal = vi.spyOn(links.injector.get(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(false),
+    } as MatDialogRef<AmazonLinkDialogComponent>);
+    root.querySelector('.transaction-links .dialog-heading button').click();
+    await fixture.whenStable();
+    expect(modal).toHaveBeenCalledWith(
+      AmazonLinkDialogComponent,
+      expect.objectContaining({
+        data: { mode: 'payment', groupId: 'abc' },
+      }),
+    );
+    expect(editors.transactions).not.toBeNull();
+    const body = root.querySelector('.drawer-body');
+    body.scrollTop = 300;
+    root.querySelector('.transaction-links .linked-record button').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(body.scrollTop).toBe(0);
+    expect(modal).toHaveBeenCalledTimes(1);
+    expect(editors.transactions).toBeNull();
+    expect(editors.purchaseId()).toBe(payment.id);
+    expect(root.querySelector('app-add-transaction')).toBeNull();
+    expect(root.querySelector('mat-drawer h2').textContent).toContain('Amazon purchase details');
+    expect(root.querySelector('app-amazon-purchase-details')).toBeTruthy();
+  });
+
   it('opens the drawer in place for the selected month', async () => {
-    const { db, navigate, confirm, editors, close, open } = setupNavigation(false);
+    const { db, navigate, confirm, editors, open } = await setupNavigation(false);
     db.getMonthPKValue = () => '122025';
     await open();
     expect(confirm).not.toHaveBeenCalled();
     expect(db.requestMonthChange).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
-    expect(close).toHaveBeenCalled();
+    expect(editors.purchaseId()).toBeNull();
     expect(editors.transactions).toEqual([group.records[0].transaction]);
   });
 
   it('leaves the purchase open when switching months is declined', async () => {
-    const { db, navigate, confirm, editors, close, open } = setupNavigation(false);
+    const { db, navigate, confirm, editors, open } = await setupNavigation(false);
     await open();
     expect(confirm).toHaveBeenCalledWith(
       ConfirmModalComponent,
@@ -104,20 +146,21 @@ describe('Amazon purchase navigation', () => {
     );
     expect(db.requestMonthChange).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
-    expect(close).not.toHaveBeenCalled();
-    expect(editors.opened).toBe(false);
+    expect(editors.purchaseId()).toBe(payment.id);
+    expect(editors.opened).toBe(true);
   });
 
   it('opens the transaction on the Transactions page after confirmation', async () => {
-    const { db, navigate, editors, open } = setupNavigation(true);
+    const { db, navigate, editors, open } = await setupNavigation(true);
     await open();
     expect(db.requestMonthChange).toHaveBeenCalledWith('12/2025');
     expect(navigate).toHaveBeenCalledWith(['/transactions']);
     expect(editors.transactions).toEqual([group.records[0].transaction]);
   });
 
-  it('updates the open dialog when linked records arrive', async () => {
-    const fixture = TestBed.createComponent(AmazonPurchaseDialogComponent);
+  it('updates the purchase drawer when linked records arrive', async () => {
+    const fixture = TestBed.createComponent(AmazonPurchaseDetailsComponent);
+    fixture.componentRef.setInput('paymentId', payment.id);
     fixture.autoDetectChanges();
     expect(fixture.nativeElement.textContent).toContain('Loading linked transaction');
     banks.next([group]);

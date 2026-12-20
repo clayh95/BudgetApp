@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { BehaviorSubject } from 'rxjs';
+import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { DbService } from '../core/db.service';
 import { AmazonComponent } from './amazon.component';
 import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
@@ -70,7 +71,6 @@ beforeEach(() => {
 it('Amazon table searches item context and filters by linked status', async () => {
   TestBed.inject(DbService).monthYear.next('12/2026');
   const fixture = TestBed.createComponent(AmazonComponent);
-  (fixture.componentInstance as any).dialog = dialog;
   fixture.detectChanges(false);
   await fixture.whenStable();
   fixture.detectChanges(false);
@@ -91,7 +91,9 @@ it('Amazon table searches item context and filters by linked status', async () =
   fixture.detectChanges(false);
   expect(fixture.componentInstance.source.filteredData).toHaveLength(1);
   fixture.nativeElement.querySelector('.purchase-title').click();
-  expect(dialog.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { paymentId: 'p' } }));
+  await fixture.whenStable();
+  expect(TestBed.inject(EditorDrawerService).purchaseId()).toBe('p');
+  expect(dialog.open).not.toHaveBeenCalled();
 });
 it('transaction-side picker searches full order IDs and links only on confirmation', async () => {
   TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'payment', groupId: 'b' } });

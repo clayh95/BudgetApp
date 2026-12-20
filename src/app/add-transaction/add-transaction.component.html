@@ -107,6 +107,7 @@
     *ngIf="data.length"
     [records]="data"
     [disabled]="dirty || saving || isAdd()"
+    (purchaseRequested)="purchaseRequested.emit($event)"
     (linksChanged)="refreshAmazonLinks()"
   ></app-transaction-amazon-links>
 
