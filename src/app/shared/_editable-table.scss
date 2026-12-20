@@ -1,5 +1,22 @@
 @use '@angular/material' as mat;
 
+// Reserve the footer's actual height, including wrapped filters.
+@mixin page {
+  box-sizing: border-box;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(100px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px 16px 40px;
+  gap: 10px;
+
+  @media (max-width: 800px) {
+    padding-top: 10px;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+}
+
 @mixin rows {
   @include mat.table-overrides((
     header-container-height: 36px,

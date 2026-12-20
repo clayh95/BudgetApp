@@ -88,15 +88,17 @@
   }
 }
 
+:host {
+  @include editable-table.page;
+}
+
 .transactionTableComponent {
-  padding: 16px;
-  height: auto;
+  min-height: 0;
 }
 
 .transactionTableCard {
-  height: 80vh;
-  height: calc(100vh - 250px);
-  overflow-y: scroll;
+  height: 100%;
+  overflow: auto;
 }
 
 ::-webkit-scrollbar {
@@ -166,9 +168,7 @@
     min-width: 0;
     width: auto;
     max-width: none;
-    margin-left: 1rem;
   }
-  max-height: 70px;
   .search-filter-chip {
     font-size: 12px;
   }

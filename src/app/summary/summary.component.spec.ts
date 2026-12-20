@@ -59,6 +59,18 @@ describe('Summary browser', () => {
   });
   afterEach(() => fixture.destroy());
 
+  it('colors the unbudgeted amount like a category balance, including zero', () => {
+    component.totalBudgeted = 100;
+    for (const income of [120, 100, 80]) {
+      component.actualIncome = income;
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      const chip = fixture.nativeElement.querySelector('.overview-totals .amount-chip');
+      expect(chip.classList.contains('green')).toBe(income >= 100);
+      expect(chip.classList.contains('red')).toBe(income < 100);
+    }
+  });
+
   it('renders an unselected browser, then opens a category without expanding the list', () => {
     expect(fixture.nativeElement.textContent).toContain('Select a category');
     component.selectView(component.views.find((v) => v.kind === 'uncategorized'));

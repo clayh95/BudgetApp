@@ -84,8 +84,8 @@ interface PurchaseRow {
                   [title]="row.title"
                   (click)="details(row.payment.id); $event.stopPropagation()"
                 >
-                  {{ row.title }}</button
-                ><small>{{ row.payment.type }} · {{ orderLabel(row.payment) }}</small>
+                  {{ row.title }}
+                </button>
               </td></ng-container
             >
             <ng-container matColumnDef="amount"
@@ -153,214 +153,7 @@ interface PurchaseRow {
       </footer>
     </main>
   `,
-  styles: [
-    `
-      :host {
-        font-family: Roboto, 'Helvetica Neue', sans-serif;
-        display: block;
-        height: 100%;
-      }
-      .amazon-page {
-        box-sizing: border-box;
-        height: 100%;
-        display: grid;
-        grid-template-rows: minmax(100px, 1fr) auto;
-        grid-template-columns: minmax(0, 1fr);
-        padding: 16px 16px 6px;
-        gap: 10px;
-      }
-      .purchases-card {
-        overflow: auto;
-        overflow-anchor: none;
-      }
-      footer {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 16px;
-      }
-      mat-paginator {
-        margin-left: auto;
-        background: transparent;
-      }
-      h2 {
-        font-family: inherit;
-        font-weight: 500;
-        margin: 0;
-        font-size: 16px;
-      }
-      .actions,
-      .filters {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-      .actions {
-        margin-top: 16px;
-        padding-top: 16px;
-        border-top: 1px solid #dce8df;
-      }
-      .actions mat-form-field {
-        width: 120px;
-      }
-      .filters {
-        flex: 1 1 480px;
-      }
-      .filters mat-form-field:first-child {
-        flex: 1;
-        min-width: 220px;
-      }
-      .filters mat-form-field:last-of-type {
-        width: 170px;
-      }
-      table {
-        width: 100%;
-        min-width: 720px;
-        table-layout: fixed;
-      }
-      .mat-column-date {
-        width: 135px;
-      }
-      .mat-column-amount {
-        width: 120px;
-      }
-      .mat-column-linked {
-        width: 28%;
-      }
-      td,
-      th {
-        padding: 8px 12px;
-        white-space: nowrap;
-      }
-      td.mat-column-title,
-      td.mat-column-linked {
-        white-space: normal;
-      }
-      .purchase-title,
-      .transaction-label {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-        -webkit-line-clamp: 2;
-      }
-      .purchase-title {
-        max-width: 100%;
-        text-align: left;
-        border: 0;
-        background: none;
-        padding: 0;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-      }
-      small {
-        display: block;
-        color: #647268;
-        font-size: 12px;
-        margin-top: 3px;
-      }
-      tr.mat-mdc-row {
-        cursor: pointer;
-      }
-      tr.mat-mdc-row:hover {
-        background: #edf5ef;
-      }
-      .linked {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        color: #28783e;
-      }
-      .linked mat-icon {
-        flex-shrink: 0;
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-      }
-      .muted {
-        color: #677269;
-      }
-      .collector-heading,
-      .collector-controls {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      .collector-heading {
-        justify-content: space-between;
-      }
-      .collector-heading span {
-        font-size: 13px;
-        color: #58665b;
-      }
-      .connected,
-      .collector-heading .connected {
-        color: #28783e;
-      }
-      .collector-toggle.active {
-        background: #e7f4ea;
-        outline: 2px solid #28783e;
-        outline-offset: 2px;
-      }
-      .setup {
-        margin-bottom: 12px;
-        border: 1px solid #c7decd;
-        border-radius: 5px;
-        padding: 18px 20px;
-        background: #fff;
-        box-shadow: 0 2px 6px #18382012;
-      }
-      .setup p {
-        font-size: 14px;
-        line-height: 1.5;
-        color: #46564a;
-        margin: 8px 0 16px;
-      }
-      .collector-controls mat-form-field {
-        width: min(400px, 100%);
-      }
-      .error {
-        color: #ae2525;
-      }
-      .notice {
-        color: #29683b;
-      }
-      .empty {
-        padding: 28px;
-        text-align: center;
-        white-space: normal;
-      }
-      @media (max-width: 800px) {
-        .amazon-page {
-          padding: 10px 10px 4px;
-          gap: 6px;
-        }
-        .filters {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          gap: 6px;
-        }
-        .filters mat-form-field:first-child {
-          grid-column: 1 / -1;
-          min-width: 0;
-        }
-        .filters mat-form-field:last-of-type {
-          width: 100%;
-          min-width: 0;
-        }
-        .actions {
-          gap: 8px;
-        }
-        td,
-        th {
-          padding: 8px;
-        }
-      }
-    `,
-  ],
+  styleUrl: './amazon.component.scss',
 })
 export class AmazonComponent implements AfterViewInit, OnDestroy {
   @ViewChild('purchases', { read: ElementRef }) purchases?: ElementRef<HTMLElement>;
@@ -482,10 +275,6 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
     this.scrollToTop();
     this.source.filter = JSON.stringify([this.query, this.linkedStatus]);
     this.source.paginator?.firstPage();
-  }
-
-  orderLabel(p: AmazonPayment) {
-    return p.orders.map((o) => 'Order …' + o.orderId.slice(-4)).join(', ') || 'No order reference';
   }
 
   details(paymentId: string) {

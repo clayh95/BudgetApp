@@ -74,8 +74,12 @@
     
 }
 
+:host {
+    @include editable-table.page;
+}
+
 .categoryTableComponent {
-    padding: 16px;
+    min-height: 0;
     mat-form-field {
         padding-right:1em;
     }
@@ -95,9 +99,8 @@ mat-card-title {
 }
 
 .categoryTableCard {
-    height: 80vh;
-    height: calc(100vh - 250px);
-    overflow-y: scroll;
+    height: 100%;
+    overflow: auto;
 }
 
 .edit-category-button {
@@ -122,7 +125,6 @@ mat-card-title {
     .controlsFilter {
         width: 35%;
     }
-    max-height: 70px;
     .copy-button {
         color: #3b8d5f;
     }

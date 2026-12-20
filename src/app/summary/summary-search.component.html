@@ -21,7 +21,7 @@
     <input
       #desktopInput
       aria-label="Search transactions, categories, or vendors"
-      placeholder="Search transactions…"
+      placeholder="Search"
       [value]="search.query"
       (input)="change($any($event.target).value); open = true"
       (click)="open = true"
@@ -80,7 +80,7 @@
       ><input
         cdkFocusInitial
         aria-label="Search transactions, categories, or vendors"
-        placeholder="Search transactions…"
+        placeholder="Search"
         [value]="search.query"
         (input)="change($any($event.target).value)"
         (keydown)="inputKey($event)"

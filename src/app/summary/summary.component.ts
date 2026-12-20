@@ -844,24 +844,6 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  getEmoji(): string[] {
-    if (this.actualIncome === this.totalBudgeted) {
-      return ['Everything is balanced!', '🙌'];
-    } else if (this.actualIncome > this.totalBudgeted) {
-      return [
-        `We have ${formatCurrency(this.actualIncome - this.totalBudgeted, getLocaleId('en-US'), '', 'USD')}  we can still budget!`,
-        '😃',
-      ];
-    } else if (this.actualIncome < this.totalBudgeted) {
-      return [
-        `We are overbudgeted by ${formatCurrency(this.totalBudgeted - this.actualIncome, getLocaleId('en-US'), '', 'USD')}`,
-        '😬',
-      ];
-    } else {
-      return ['', ''];
-    }
-  }
-
   getIconFromUtils(description: string): string {
     return getIcon(description, this.service.vendorMappings.getValue() || []);
   }

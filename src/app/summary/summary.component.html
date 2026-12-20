@@ -1,9 +1,17 @@
 <div class="summary-root" #workspaceRoot [style.height.px]="viewportHeight">
-  <mat-card class="overview" [class.has-carry]="totalBudgeted > 0 && totalBudgeted === actualIncome">
-    <div class="overview-heading">
-      <div class="overview-title">
-        <span class="balance-message">{{ getEmoji()[0] }} {{ getEmoji()[1] }}</span>
-      </div>
+  <mat-card class="overview">
+    <app-summary-search
+      [mobile]="isMobile"
+      [search]="search"
+      [views]="views"
+      [results]="searchViews"
+      [mappings]="vendorMappings"
+      (searchChange)="changeSearch($event)"
+      (showAll)="showSearchResults()"
+      (categorySelected)="selectSearchCategory($event)"
+      (transactionSelected)="locateTransaction($event)"
+    ></app-summary-search>
+    <div class="overview-budget">
       <div class="overview-totals">
         <div>
           <span>Budgeted</span><strong>{{ totalBudgeted | currency }}</strong>
@@ -12,32 +20,15 @@
           <span>Income</span><strong>{{ actualIncome | currency }}</strong>
         </div>
         <div>
-          <span>Unbudgeted</span
-          ><strong [class.red]="getUnbudgetedAmount() < 0">{{ getUnbudgetedAmount() | currency }}</strong>
+          @let unbudgeted = getUnbudgetedAmount();
+          <span>Unbudgeted</span>
+          <strong class="amount-chip" [class.red]="unbudgeted < 0" [class.green]="unbudgeted >= 0">
+            {{ unbudgeted | currency }}
+          </strong>
         </div>
       </div>
-      <button
-        class="notes-button"
-        mat-stroked-button
-        aria-label="Month notes"
-        matTooltip="Month notes"
-        (click)="openNotes()"
-      >
-        <mat-icon>notes</mat-icon><span class="notes-label">Notes</span>
-      </button>
     </div>
-    <div class="overview-bottom">
-      <app-summary-search
-        [mobile]="isMobile"
-        [search]="search"
-        [views]="views"
-        [results]="searchViews"
-        [mappings]="vendorMappings"
-        (searchChange)="changeSearch($event)"
-        (showAll)="showSearchResults()"
-        (categorySelected)="selectSearchCategory($event)"
-        (transactionSelected)="locateTransaction($event)"
-      ></app-summary-search>
+    <div class="overview-actions">
       <button
         class="carry-button"
         mat-button
@@ -47,6 +38,15 @@
         (click)="carryAmounts()"
       >
         <mat-icon>fast_forward</mat-icon><span>Carry balances</span>
+      </button>
+      <button
+        class="notes-button"
+        mat-stroked-button
+        aria-label="Month notes"
+        matTooltip="Month notes"
+        (click)="openNotes()"
+      >
+        <mat-icon>notes</mat-icon><span class="notes-label">Notes</span>
       </button>
     </div>
   </mat-card>
@@ -120,11 +120,12 @@
           <circle [attr.cx]="line.x2" [attr.cy]="line.y2" r="3" fill="currentColor"></circle>
         </g>
       </svg>
-      <mat-card class="category-list" [class.mobile-hidden]="isMobile && mobileDetail">
-        <div class="category-list-heading">
-          <h2>Categories</h2>
+      <mat-card class="category-list" role="region" aria-label="Categories" [class.mobile-hidden]="isMobile && mobileDetail">
+        <div class="category-list-heading" *ngIf="searchActive">
+          <p class="search-match-count" role="status" aria-live="polite">
+            {{ matchCount }} matching {{ matchCount === 1 ? 'transaction' : 'transactions' }}
+          </p>
           <button
-            *ngIf="searchActive"
             mat-icon-button
             aria-label="Clear search"
             (click)="changeSearch({ query: '', category: null, vendor: null })"
@@ -132,9 +133,6 @@
             <mat-icon>filter_alt_off</mat-icon>
           </button>
         </div>
-        <p class="search-match-count" role="status" aria-live="polite" *ngIf="searchActive">
-          {{ matchCount }} matching {{ matchCount === 1 ? 'transaction' : 'transactions' }}
-        </p>
         <div class="category-scroll" data-scroll-key="__categories" (scroll)="rememberScroll('__categories', $event)">
           <button
             type="button"
@@ -169,14 +167,14 @@
                 view.transactions.length
               }}</span>
               <span
-                class="category-amount"
+                class="category-amount amount-chip"
                 *ngIf="view.kind === 'category'"
                 [class.red]="view.category.budgeted - view.category.spent < 0"
                 [class.green]="view.category.budgeted - view.category.spent >= 0"
                 >{{ view.category.budgeted - view.category.spent | currency }}</span
               >
               <span
-                class="category-amount"
+                class="category-amount amount-chip"
                 *ngIf="view.kind === 'income'"
                 [class.red]="actualIncome < 0"
                 [class.green]="actualIncome >= 0"

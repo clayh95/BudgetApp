@@ -146,7 +146,7 @@
 </div>
 
 <div class="paginator">
-  <mat-form-field appearance="outline" class="controlsFilter" (click)="focusSearchInput()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="controlsFilter" (click)="focusSearchInput()">
     <mat-chip-grid #searchChipGrid>
       <mat-chip-row *ngIf="bShowPending.getValue()" class="search-filter-chip">
         <mat-icon>error_outline</mat-icon>

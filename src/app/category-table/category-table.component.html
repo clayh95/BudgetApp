@@ -91,7 +91,7 @@
 
 
 <div card class="paginator">
-    <mat-form-field appearance="outline" class="controlsFilter">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="controlsFilter">
       <input matInput (keyup)="applyFilter($event.target.value)" placeholder="Search" [(ngModel)]="searchValue">
       <button *ngIf="searchValue != ''" matSuffix mat-icon-button aria-label="Clear" 
         (click)="searchValue='';applyFilter(searchValue)">

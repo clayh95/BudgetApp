@@ -1,5 +1,5 @@
 :host {
-  --app-bar-height: 60px;
+  --app-bar-height: 52px;
   --app-bar-inset: 10px;
   --sidebar-width: calc(var(--mat-icon-button-state-layer-size, 32px) + 8px);
 }
@@ -183,8 +183,8 @@
 
 .route-content { height:100%; }
 
-// Keep the purchases controls in the viewport while the card scrolls.
-mat-sidenav-content:has(> .route-content > app-amazon) {
+// Keep table controls in the viewport while the card scrolls.
+mat-sidenav-content:has(> .route-content > :is(app-amazon, app-transaction-table, app-edit-categories)) {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);

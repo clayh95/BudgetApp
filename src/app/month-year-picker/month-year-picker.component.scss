@@ -1,33 +1,35 @@
+@use '@angular/material' as mat;
+
+.pickerDiv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
 mat-form-field {
-    padding: 0 10px;
-    width: 140px;
+  width: 140px;
+  background: white;
+  border-radius: 4px;
 }
 
-::ng-deep .pickerDiv {
-    display: flex;
-    align-items: center;
-    .mat-datepicker-toggle {
-        color: black;
-    }
-    .navigation-arrow mat-icon {
-        color: white;
-    }
-    .mat-mdc-form-field-infix {
-        width: 6.5em;
-    }
+mat-datepicker-toggle {
+  color: black;
 }
 
-@media(max-width: 600px) {
-    .pickerDiv {
-        ::ng-deep .mat-form-field-infix {
-            width:4em !important;
-        }
-        ::ng-deep .mat-form-field-label-wrapper {
-            display:none !important;
-        }
-    }
-    .navigation-arrow {
-        display: none;
-    }
+.navigation-arrow {
+  @include mat.icon-button-overrides((state-layer-size: 40px, icon-size: 28px));
+
+  mat-icon {
+    color: white;
+    width: 28px;
+    height: 28px;
+    font-size: 28px;
+    line-height: 28px;
+  }
+}
+
+@media (max-width: 600px) {
+  .navigation-arrow {
+    display: none;
+  }
 }
