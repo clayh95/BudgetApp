@@ -1,0 +1,64 @@
+.purchase-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 12px 14px 24px;
+}
+.purchase-heading h2 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.purchase-heading h2::before {
+  display: none;
+}
+.purchase-description {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.purchase-description small {
+  margin-top: 4px;
+  color: #69736e;
+}
+.purchase-heading button {
+  margin-top: -4px;
+}
+.bank-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 10px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid #e0e6e1;
+}
+.bank-filters mat-form-field {
+  min-width: 0;
+}
+.date-fields {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 540px) {
+  .purchase-heading {
+    padding-left: 16px;
+  }
+  .purchase-heading h2 {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .bank-filters {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    gap: 8px;
+  }
+}
+@media (max-width: 430px) {
+  .date-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

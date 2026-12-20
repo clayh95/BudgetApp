@@ -112,19 +112,48 @@ it('transaction-side picker searches full order IDs and links only on confirmati
   expect(amazon.link).toHaveBeenCalledWith('b', 'p');
   expect(close).toHaveBeenCalledWith(true);
 });
-it('purchase-side picker searches bank transactions and filters amounts', async () => {
+it('filters bank transactions by inclusive calendar dates and shows purchase details', async () => {
   TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'bank', paymentId: 'p' } });
   const fixture = TestBed.createComponent(AmazonLinkDialogComponent);
   fixture.detectChanges(false);
   const component = fixture.componentInstance;
+  await fixture.whenStable();
+  fixture.detectChanges();
   component.query = 'household';
   expect(component.rows).toHaveLength(1);
-  component.amount = 14;
+  const root = fixture.nativeElement;
+  expect(root.querySelector('h2').textContent).toContain('Ceramic butter dish');
+  expect(root.querySelector('h2 small').textContent).toContain('Dec 3, 2026');
+  expect(root.querySelector('h2 app-money').textContent).toBe('$12.00');
+  expect(root.querySelector('.context, input[type=number], input[type=date]')).toBeNull();
+  expect(root.querySelectorAll('.mat-form-field-appearance-outline')).toHaveLength(4);
+  expect(root.querySelectorAll('mat-datepicker-toggle')).toHaveLength(2);
+  expect(root.querySelector('.bank-filters > mat-form-field mat-select').textContent).toContain('Unlinked');
+  expect(component.startDate.format('YYYY-MM-DD')).toBe('2026-11-01');
+  expect(component.endDate.format('YYYY-MM-DD')).toBe('2026-12-31');
+  component.startDate = component.endDate.clone().date(5);
   expect(component.rows).toHaveLength(0);
-  component.amount = 12;
+  component.startDate = component.endDate.clone().date(4);
+  component.endDate = component.startDate.clone();
+  expect(component.rows).toHaveLength(1);
   component.selected = 'b';
   await component.link();
   expect(amazon.link).toHaveBeenCalledWith('b', 'p');
+});
+
+it.each([
+  ['012025', '122024', '2024-12-01', '2025-01-31'],
+  ['022024', '012024', '2024-01-01', '2024-02-29'],
+])('uses the selected budget month %s for both date pickers', async (selected, previous, start, end) => {
+  amazon.linkMonths = () => [selected, previous];
+  TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'bank', paymentId: 'p' } });
+  const fixture = TestBed.createComponent(AmazonLinkDialogComponent);
+  fixture.detectChanges();
+  expect(fixture.componentInstance.startDate.format('YYYY-MM-DD')).toBe(start);
+  expect(fixture.componentInstance.endDate.format('YYYY-MM-DD')).toBe(end);
+  fixture.nativeElement.querySelector('mat-datepicker-toggle button').click();
+  await fixture.whenStable();
+  expect(document.querySelector('mat-calendar')).toBeTruthy();
 });
 
 it('follows the budget month across a year boundary without a separate date picker or load more', async () => {

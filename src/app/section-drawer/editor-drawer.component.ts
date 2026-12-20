@@ -31,7 +31,13 @@ import { DbService } from '../core/db.service';
       [label]="title"
       (closeRequested)="close()"
     >
-      <h2 drawer-header>{{ title }}</h2>
+      <h2 drawer-header>
+        @if (editors.purchaseId()) {
+          <ng-container *ngTemplateOutlet="purchase()?.headerTemplate()"></ng-container>
+        } @else {
+          {{ title }}
+        }
+      </h2>
       <div drawer-header-actions>
         <ng-container
           *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate"
@@ -75,6 +81,7 @@ import { DbService } from '../core/db.service';
   ],
 })
 export class EditorDrawerComponent implements OnDestroy {
+  purchase = viewChild(AmazonPurchaseDetailsComponent);
   transactionActions = viewChild(AddTransactionComponent);
   categoryActions = viewChild(CategoryModalComponent);
   @ViewChild(CategoryModalComponent) categoryEditor?: CategoryModalComponent;

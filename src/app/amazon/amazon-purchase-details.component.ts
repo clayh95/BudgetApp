@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject, Input } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Input, TemplateRef, viewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom, map } from 'rxjs';
 import { Router } from '@angular/router';
@@ -11,36 +11,38 @@ import { AmazonService } from './amazon.service';
 import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
 import { signedAmazonAmount, BankGroup } from './amazon.models';
 
+const summaryLabels: Record<string, string> = {
+  subtotal: 'Item subtotal',
+  shipping: 'Shipping & handling',
+  giftWrap: 'Gift wrap',
+  promotion: 'Promotion',
+  beforeTax: 'Total before tax',
+  tax: 'Estimated tax',
+  giftCard: 'Gift card',
+  refund: 'Refund total',
+};
+
 @Component({
   selector: 'app-amazon-purchase-details',
   standalone: true,
   imports: [SharedModule],
-  styleUrls: ['./amazon-dialogs.scss'],
+  styleUrls: ['./amazon-dialogs.scss', './amazon-purchase-details.component.scss'],
   template: `
+    <ng-template #header>
+      <span class="payment-header" *ngIf="payment as p">
+        <time [attr.datetime]="p.date">{{ p.date | date: 'MMM d, y' }}</time>
+        <app-money [amount]="amount(p)" />
+      </span>
+    </ng-template>
     <ng-container *ngIf="payment as p; else unavailablePayment">
-      <div class="details-values">
-        <div>
-          <small>Amazon {{ p.type }} · {{ p.date | date: 'MMM d, y' }}</small
-          ><strong><app-money [amount]="amount(p)" /></strong>
-        </div>
-        <div><small>Payment method</small>{{ p.instrumentName }} {{ p.lastFour ? '•••• ' + p.lastFour : '' }}</div>
-      </div>
-      <section class="order" *ngFor="let reference of p.orders">
-        <h3>Order …{{ reference.orderId.slice(-4) }}</h3>
-        <ng-container *ngIf="amazon.order(reference.orderId) as order; else unavailable">
-          <p class="muted">
-            Placed {{ order.orderDate | date: 'MMM d, y' }} · Order total
-            <app-money [amount]="order.summary['total'] / 100" variant="neutral" />
-          </p>
-          <p class="warning">Full order — items for this payment unconfirmed</p>
-          <div class="item" *ngFor="let item of order.items">
+      <div class="items">
+        <ng-container *ngFor="let reference of p.orders">
+          <div class="item" *ngFor="let item of amazon.order(reference.orderId)?.items">
             <span
-              >{{ item.title
-              }}<small
-                >{{ item.quantity === null ? 'Quantity unavailable' : 'Quantity ' + item.quantity
-                }}{{ item.refundStatus ? ' · Refunded' : '' }}</small
-              ></span
-            ><span>
+              >{{ item.title }}<small *ngIf="p.orders.length > 1">Order …{{ reference.orderId.slice(-4) }}</small
+              ><small *ngIf="item.refundStatus">Refunded</small></span
+            >
+            <span>
               @if (item.unitPriceMinorUnits === null) {
                 Price unavailable
               } @else {
@@ -48,25 +50,48 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
               }
             </span>
           </div>
-          <details>
-            <summary>Order totals</summary>
-            <div class="item" *ngFor="let total of order.summary | keyvalue">
-              <span>{{ total.key }}</span
-              ><span><app-money [amount]="total.value / 100" variant="neutral" /></span>
-            </div>
-            <div class="item" *ngFor="let total of order.otherTotals">
-              <span>{{ total.label }}</span
-              ><span><app-money [amount]="total.amountMinorUnits / 100" variant="neutral" /></span>
-            </div>
-          </details>
         </ng-container>
-        <ng-template #unavailable><p class="muted">Order details have not been collected yet.</p></ng-template>
-        <a mat-button [href]="reference.orderUrl" target="_blank" rel="noopener noreferrer"
-          >View order on Amazon <mat-icon>open_in_new</mat-icon></a
-        >
+      </div>
+      @let breakdowns = orderBreakdowns;
+      @if (breakdowns.length) {
+        <details class="charges">
+          <summary>Additional charges & credits <mat-icon aria-hidden="true">expand_more</mat-icon></summary>
+          @for (breakdown of breakdowns; track breakdown.orderId) {
+            @if (p.orders.length > 1) {
+              <small>Order …{{ breakdown.orderId.slice(-4) }}</small>
+            }
+            @for (row of breakdown.rows; track $index) {
+              <div class="charge">
+                <span>{{ row.label }}</span>
+                <app-money [amount]="row.amountMinorUnits / 100" variant="neutral" />
+              </div>
+            }
+          }
+        </details>
+      }
+      <section class="order">
+        <div class="order-details" *ngFor="let reference of p.orders">
+          <div class="order-heading">
+            <h3>Order …{{ reference.orderId.slice(-4) }}</h3>
+            <a [href]="reference.orderUrl" target="_blank" rel="noopener noreferrer">
+              View on Amazon <mat-icon>open_in_new</mat-icon>
+            </a>
+          </div>
+          <ng-container *ngIf="amazon.order(reference.orderId) as order; else unavailable">
+            <p class="muted">
+              Placed {{ order.orderDate | date: 'MMM d, y' }} · Order total
+              <app-money [amount]="order.summary['total'] / 100" variant="neutral" />
+            </p>
+          </ng-container>
+          <ng-template #unavailable><p class="muted">Order details have not been collected yet.</p></ng-template>
+        </div>
+        <div class="payment-method">
+          <mat-icon>credit_card</mat-icon>
+          {{ p.instrumentName }} {{ p.lastFour ? '•••• ' + p.lastFour : '' }}
+          <span>{{ p.type | titlecase }}</span>
+        </div>
       </section>
-      <section class="order" *ngIf="linkedGroups$ | async as groups">
-        <h3>Linked budget transaction</h3>
+      <section class="budget-link" *ngIf="linkedGroups$ | async as groups">
         <p class="muted" role="status" *ngIf="busy && p.linkedTransactionPaths?.length && !groups.length">
           Loading linked transaction…
         </p>
@@ -74,15 +99,18 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
           Linked transaction unavailable.
         </p>
         <div class="linked-record" *ngFor="let group of groups">
-          <button mat-button (click)="openBank(group)">
-            {{ group.records[0].transaction.description }} ·
-            <app-money [amount]="group.amountMinorUnits / 100" /></button
-          ><small
-            >{{ group.records[0].transaction.date }} · {{ group.records.map(category).join(', ') }} ·
-            {{ group.records[0].month.slice(0, 2) }}/{{ group.records[0].month.slice(2) }}</small
-          ><button mat-button [disabled]="busy" (click)="unlink(group.key)">Unlink</button>
+          <button class="bank-transaction" type="button" (click)="openBank(group)">
+            <span>{{ group.records[0].transaction.description }}</span>
+            <app-money [amount]="group.amountMinorUnits / 100" />
+            <small
+              >{{ group.records[0].transaction.date }} · {{ group.records.map(category).join(', ') }} ·
+              {{ group.records[0].month.slice(0, 2) }}/{{ group.records[0].month.slice(2) }}</small
+            >
+          </button>
+          <button mat-stroked-button class="unlink" [disabled]="busy" (click)="unlink(group.key)">
+            <mat-icon>link_off</mat-icon>Unlink
+          </button>
         </div>
-        <p class="muted" *ngIf="!p.linkedTransactionPaths?.length && !groups.length">No budget transaction linked.</p>
         <button
           mat-stroked-button
           *ngIf="!p.linkedTransactionPaths?.length && !groups.length"
@@ -98,6 +126,8 @@ import { signedAmazonAmount, BankGroup } from './amazon.models';
   `,
 })
 export class AmazonPurchaseDetailsComponent {
+  readonly headerTemplate = viewChild.required<TemplateRef<unknown>>('header');
+
   busy = false;
 
   error = '';
@@ -136,6 +166,18 @@ export class AmazonPurchaseDetailsComponent {
 
   get payment() {
     return this.amazon.payment(this.paymentId);
+  }
+
+  get orderBreakdowns() {
+    return (this.payment?.orders ?? []).flatMap(({ orderId }) => {
+      const order = this.amazon.order(orderId);
+      if (!order) return [];
+      const rows = Object.entries(summaryLabels)
+        .filter(([key]) => order.summary[key] != null)
+        .map(([key, label]) => ({ label, amountMinorUnits: order.summary[key] }));
+      rows.push(...(order.otherTotals ?? []));
+      return rows.length ? [{ orderId, rows }] : [];
+    });
   }
 
   async link() {

@@ -1,5 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideMomentDateAdapter } from '@angular/material-moment-adapter';
+import moment, { Moment } from 'moment';
 import { SharedModule } from '../shared/shared.module';
 import { AmazonService } from './amazon.service';
 import { paymentIds, signedAmazonAmount } from './amazon.models';
@@ -9,44 +11,107 @@ import { bankDate, isPostedGroup } from './amazon.logic';
   selector: 'app-amazon-link-dialog',
   standalone: true,
   imports: [SharedModule],
+  providers: [provideMomentDateAdapter()],
   template: `
-    <div class="dialog-heading">
-      <h2 mat-dialog-title>{{ data.mode === 'payment' ? 'Link Amazon charge' : 'Link budget transaction' }}</h2>
-      <button mat-icon-button mat-dialog-close aria-label="Close link dialog"><mat-icon>close</mat-icon></button>
-    </div>
+    @if (data.mode === 'bank') {
+      <div class="purchase-heading">
+        <h2 mat-dialog-title>
+          @if (purchase; as p) {
+            <span class="purchase-description">
+              {{ amazon.paymentTitle(p) }}
+              <small>{{ p.date | date: 'MMM d, y' }}{{ p.type === 'refund' ? ' · Refund' : '' }}</small>
+            </span>
+            <app-money [amount]="p.amountMinorUnits / 100" variant="neutral" />
+          } @else {
+            Link budget transaction
+          }
+        </h2>
+        <button mat-icon-button mat-dialog-close aria-label="Close link dialog"><mat-icon>close</mat-icon></button>
+      </div>
+    } @else {
+      <div class="dialog-heading">
+        <h2 mat-dialog-title>Link Amazon charge</h2>
+        <button mat-icon-button mat-dialog-close aria-label="Close link dialog"><mat-icon>close</mat-icon></button>
+      </div>
+    }
     <mat-dialog-content>
-      @if (context; as source) {
+      @if (data.mode === 'payment' && context; as source) {
         <p class="context">{{ source.title }} · <app-money [amount]="source.amount" /></p>
       }
-      <mat-form-field class="full"
-        ><mat-label>Search {{ data.mode === 'payment' ? 'Amazon purchases' : 'bank transactions' }}</mat-label>
-        <mat-icon matPrefix>search</mat-icon
-        ><input
-          matInput
-          [(ngModel)]="query"
-          (ngModelChange)="selected = null"
-          placeholder="Description, items, order, date or amount"
-          cdkFocusInitial
-      /></mat-form-field>
-      <div class="filters">
+      <div [class.bank-filters]="data.mode === 'bank'">
         <mat-form-field
-          ><mat-label>From</mat-label><input matInput type="date" [(ngModel)]="from" (ngModelChange)="selected = null"
-        /></mat-form-field>
-        <mat-form-field
-          ><mat-label>To</mat-label><input matInput type="date" [(ngModel)]="to" (ngModelChange)="selected = null"
-        /></mat-form-field>
-        <mat-form-field
-          ><mat-label>Amount</mat-label
-          ><input matInput type="number" [(ngModel)]="amount" (ngModelChange)="selected = null"
-        /></mat-form-field>
-        <mat-form-field
-          ><mat-label>Linked status</mat-label
-          ><mat-select [(ngModel)]="status" (selectionChange)="selected = null"
-            ><mat-option value="unlinked">Unlinked</mat-option><mat-option value="all">All</mat-option
-            ><mat-option value="linked">Linked</mat-option></mat-select
-          ></mat-form-field
+          class="full"
+          [appearance]="data.mode === 'bank' ? 'outline' : 'fill'"
+          [subscriptSizing]="data.mode === 'bank' ? 'dynamic' : 'fixed'"
         >
+          <mat-label>Search {{ data.mode === 'payment' ? 'Amazon purchases' : 'bank transactions' }}</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input
+            matInput
+            [(ngModel)]="query"
+            (ngModelChange)="selected = null"
+            placeholder="Description, items, order, date or amount"
+            cdkFocusInitial
+          />
+        </mat-form-field>
+        @if (data.mode === 'bank') {
+          <ng-container *ngTemplateOutlet="statusField"></ng-container>
+          <div class="filters date-fields">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>From</mat-label>
+              <input
+                matInput
+                [matDatepicker]="startPicker"
+                [(ngModel)]="startDate"
+                [max]="endDate"
+                (ngModelChange)="selected = null"
+              />
+              <mat-datepicker-toggle matSuffix [for]="startPicker" />
+              <mat-datepicker #startPicker />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>To</mat-label>
+              <input
+                matInput
+                [matDatepicker]="endPicker"
+                [(ngModel)]="endDate"
+                [min]="startDate"
+                (ngModelChange)="selected = null"
+              />
+              <mat-datepicker-toggle matSuffix [for]="endPicker" />
+              <mat-datepicker #endPicker />
+            </mat-form-field>
+          </div>
+        } @else {
+          <div class="filters">
+            <mat-form-field>
+              <mat-label>From</mat-label
+              ><input matInput type="date" [(ngModel)]="from" (ngModelChange)="selected = null" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>To</mat-label><input matInput type="date" [(ngModel)]="to" (ngModelChange)="selected = null" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Amount</mat-label
+              ><input matInput type="number" [(ngModel)]="amount" (ngModelChange)="selected = null" />
+            </mat-form-field>
+            <ng-container *ngTemplateOutlet="statusField"></ng-container>
+          </div>
+        }
       </div>
+      <ng-template #statusField>
+        <mat-form-field
+          [appearance]="data.mode === 'bank' ? 'outline' : 'fill'"
+          [subscriptSizing]="data.mode === 'bank' ? 'dynamic' : 'fixed'"
+        >
+          <mat-label>Linked status</mat-label>
+          <mat-select [(ngModel)]="status" (selectionChange)="selected = null">
+            <mat-option value="unlinked">Unlinked</mat-option>
+            <mat-option value="all">All</mat-option>
+            <mat-option value="linked">Linked</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </ng-template>
       <div class="results" role="listbox" aria-label="Records to link">
         <button
           type="button"
@@ -77,10 +142,13 @@ import { bankDate, isPostedGroup } from './amazon.logic';
       </button></mat-dialog-actions
     >
   `,
-  styleUrls: ['./amazon-dialogs.scss'],
+  styleUrls: ['./amazon-dialogs.scss', './amazon-link-dialog.component.scss'],
 })
 export class AmazonLinkDialogComponent {
   query = '';
+
+  startDate: Moment | null = null;
+  endDate: Moment | null = null;
 
   from = '';
 
@@ -101,15 +169,21 @@ export class AmazonLinkDialogComponent {
   constructor(
     public amazon: AmazonService,
     private ref: MatDialogRef<AmazonLinkDialogComponent>,
-  ) {}
+  ) {
+    if (this.data.mode === 'bank') {
+      const [selected, previous] = amazon.linkMonths();
+      this.startDate = moment(previous, 'MMYYYY', true).startOf('month');
+      this.endDate = moment(selected, 'MMYYYY', true).endOf('month');
+    }
+  }
+
+  get purchase() {
+    return this.amazon.payment(this.data.paymentId);
+  }
 
   get context() {
-    if (this.data.mode === 'payment') {
-      const group = this.amazon.groups().find((g) => g.key === this.data.groupId);
-      return group ? { title: group.records[0].transaction.description, amount: group.amountMinorUnits / 100 } : null;
-    }
-    const p = this.amazon.payment(this.data.paymentId);
-    return p ? { title: `Amazon ${p.type} · ${p.date}`, amount: signedAmazonAmount(p) } : null;
+    const group = this.amazon.groups().find((g) => g.key === this.data.groupId);
+    return group ? { title: group.records[0].transaction.description, amount: group.amountMinorUnits / 100 } : null;
   }
 
   get rows(): {
@@ -155,15 +229,18 @@ export class AmazonLinkDialogComponent {
               disabled: '',
             }));
     const query = this.query.trim().toLowerCase();
+    const from = this.startDate?.format('YYYY-MM-DD') ?? this.from;
+    const to = this.endDate?.format('YYYY-MM-DD') ?? this.to;
     return rows.filter(
       (row) =>
         (!query ||
           `${row.title} ${row.subtitle} ${row.value.toFixed(2)} ${'search' in row ? row.search : ''}`
             .toLowerCase()
             .includes(query)) &&
-        (!this.from || row.date >= this.from) &&
-        (!this.to || row.date <= this.to) &&
-        (this.amount === null ||
+        (!from || row.date >= from) &&
+        (!to || row.date <= to) &&
+        (this.data.mode === 'bank' ||
+          this.amount === null ||
           this.amount === undefined ||
           Math.round(Math.abs(row.value) * 100) === Math.round(Math.abs(this.amount) * 100)) &&
         (this.status === 'all' || (this.status === 'linked' ? row.linked : !row.linked)),

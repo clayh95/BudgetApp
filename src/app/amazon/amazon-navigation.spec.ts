@@ -72,6 +72,31 @@ describe('Amazon purchase navigation', () => {
     });
   });
 
+  it('expands saved charges and credits below the items only when available', async () => {
+    const amazon = TestBed.inject(AmazonService);
+    const reference = { orderId: '111-0000000-0000001', orderUrl: 'https://www.amazon.com/' };
+    amazon.payment = vi.fn().mockReturnValue({ ...payment, orders: [reference], linkedTransactionPaths: [] });
+    amazon.order = vi.fn().mockReturnValue({
+      ...reference,
+      orderDate: payment.date,
+      items: [{ title: 'Notebook', unitPriceMinorUnits: 500 }],
+      summary: { total: 500, shipping: 0, tax: 50 },
+      otherTotals: [{ label: 'Discount', amountMinorUnits: -50 }],
+    });
+    const fixture = TestBed.createComponent(AmazonPurchaseDetailsComponent);
+    fixture.componentRef.setInput('paymentId', payment.id);
+    fixture.detectChanges();
+    const root = fixture.nativeElement;
+    const details = root.querySelector('.items + details');
+    expect(details.open).toBe(false);
+    details.querySelector('summary').click();
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain('$0.00');
+    expect(details.textContent).toContain('Estimated tax');
+    expect(details.textContent).toContain('Discount');
+    expect(details.textContent).toContain('-$0.50');
+  });
+
   async function setupNavigation(answer: boolean) {
     const db = TestBed.inject(DbService);
     db.requestMonthChange = vi.fn().mockResolvedValue(true);
@@ -120,7 +145,10 @@ describe('Amazon purchase navigation', () => {
     expect(editors.transactions).toBeNull();
     expect(editors.purchaseId()).toBe(payment.id);
     expect(root.querySelector('app-add-transaction')).toBeNull();
-    expect(root.querySelector('mat-drawer h2').textContent).toContain('Amazon purchase details');
+    const heading = root.querySelector('mat-drawer h2');
+    expect(heading.textContent).toContain('Dec 30, 2025');
+    expect(heading.textContent).not.toContain('Amazon purchase details');
+    expect(heading.querySelector('app-money').textContent).toBe('-$5.00');
     expect(root.querySelector('app-amazon-purchase-details')).toBeTruthy();
   });
 
@@ -165,7 +193,39 @@ describe('Amazon purchase navigation', () => {
     expect(fixture.nativeElement.textContent).toContain('Loading linked transaction');
     banks.next([group]);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.linked-record').textContent).toContain('Amazon Marketplace');
+    const root = fixture.nativeElement;
+    expect(root.querySelector('.linked-record').textContent).toContain('Amazon Marketplace');
+    expect(root.querySelector('button.unlink[mat-stroked-button] mat-icon').textContent).toBe('link_off');
+    expect(root.querySelector('.budget-link h3')).toBeNull();
+    expect(root.textContent).not.toContain('Link transaction');
+  });
+
+  it('shows just the link action for an unlinked purchase and keeps the item list compact', () => {
+    const service = TestBed.inject(AmazonService);
+    service.payment = () => ({
+      ...payment,
+      linkedTransactionPaths: [],
+      orders: [{ orderId: 'order-1234', orderUrl: 'https://www.amazon.com/' }],
+    } as any);
+    service.order = () => ({
+      orderDate: '2025-12-29',
+      summary: { total: 500 },
+      items: [
+        { title: 'First item', quantity: null, unitPriceMinorUnits: 300 },
+        { title: 'Second item', quantity: 2, unitPriceMinorUnits: 100, refundStatus: 'refunded' },
+      ],
+    } as any);
+    const fixture = TestBed.createComponent(AmazonPurchaseDetailsComponent);
+    fixture.componentRef.setInput('paymentId', payment.id);
+    fixture.detectChanges();
+    const root = fixture.nativeElement;
+    expect(root.querySelector('.budget-link button').textContent).toContain('Link transaction');
+    expect(root.querySelector('.budget-link p, .budget-link h3, .unlink, details')).toBeNull();
+    expect(root.querySelectorAll('.item')).toHaveLength(2);
+    expect(root.querySelector('.items + .order .payment-method')).toBeTruthy();
+    expect(root.querySelector('.warning')).toBeNull();
+    expect(root.textContent).not.toContain('Quantity');
+    expect(root.textContent).toContain('Refunded');
   });
 
   it('keeps the current page and row element until the user changes filters', async () => {
