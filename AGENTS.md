@@ -2,6 +2,10 @@
 
 - Keep this file light and limited to general repository guidance. Store feature context, requirements, decisions, progress, and implementation notes in `.scratch/<feature-slug>/`, never in `AGENTS.md`.
 
+## Data access
+
+- Never load or subscribe to all transaction history on sign-in or app startup. Reuse the selected month’s data. Scope Firestore reads, listeners and writes to the months or individual records needed for the current action. Test date boundaries and avoid unbounded collection-group scans.
+
 ## Feature planning and grilling sessions
 
 - Keep feature planning documents in `.scratch/<feature-slug>/` at the repository root. Do not create a `features/` folder for planning.

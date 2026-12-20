@@ -1,4 +1,6 @@
 import { Injectable } from '@angular/core';
+import { AmazonService } from '../amazon/amazon.service';
+import { amazonFields } from '../amazon/amazon.models';
 import { Firestore, collectionData, docData } from '@angular/fire/firestore';
 import { Auth, authState } from '@angular/fire/auth';
 import {
@@ -80,6 +82,7 @@ export class DbService {
   constructor(
     private firestore: Firestore,
     private auth: Auth,
+    private amazon: AmazonService = null,
   ) {
     this.authStateSub = authState(this.auth).subscribe((user) => {
       this.handleAuthStateChange(user?.uid ?? null);
@@ -109,6 +112,7 @@ export class DbService {
     this.monthYearSub = this.monthYear.subscribe((m) => {
       this.categories.next([]);
       this.transactions.next([]);
+      this.amazon?.setSelectedMonth(m.replace(/\//g, ""),[]);
       this.monthSummary.next('');
       const monthPK = m.replace(/\//g, '');
       this.createMonthIfNotExists(monthPK);
@@ -148,6 +152,7 @@ export class DbService {
       return d as ITransaction;
     });
     this.transactions.next(tmp);
+    this.amazon?.setSelectedMonth(this.getMonthPKValue(),tmp);
   }
 
   processCategories(data: DocumentData[]) {
@@ -200,6 +205,7 @@ export class DbService {
     delete data['id']; // shouldn't ever need ID in document data
     delete data['changeAction']; // shouldn't ever need changeAction in document data
     this.normalizeMoneyFields(collection, data);
+    if (collection === collectionType.transactions) for (const field of amazonFields) delete data[field];
     const documentAction: IDocumentAction = {
       id: id,
       collectionPath: this.getCollectionPath(collection, monthPK),
@@ -265,13 +271,19 @@ export class DbService {
       const batch = writeBatch(this.firestore);
       batch.set(target, data);
       batch.delete(source);
-      await batch.commit();
+      let previousData = old.data();
+      if (this.amazon) {
+        const persisted = await this.amazon.moveBank(source, target, data as ITransaction);
+        previousData = persisted.before;
+        Object.assign(data, persisted.after);
+        for (const field of amazonFields) if (persisted.after[field] === undefined) delete data[field];
+      } else await batch.commit();
       const remove: IDocumentAction = {
         id: transaction.id,
         collectionPath: sourcePath,
         action: documentActionType.remove,
         undoAction: documentActionType.add,
-        previousData: old.data(),
+        previousData,
         newData: null,
       };
       const add: IDocumentAction = {
@@ -344,7 +356,9 @@ export class DbService {
             docRef = doc(this.collection(documentAction.collectionPath));
             documentAction.id = docRef.id;
           }
-          await setDoc(docRef, dataToUse);
+          if (this.amazon && /^monthsPK\/[^/]+\/transactions$/.test(documentAction.collectionPath))
+            await this.amazon.writeBank('set', docRef, dataToUse);
+          else await setDoc(docRef, dataToUse);
           console.log('Document added');
           break;
         }
@@ -355,7 +369,10 @@ export class DbService {
             if (!current.exists()) throw new Error('Transaction or category was already removed');
             documentAction.previousData = current.data();
           }
-          await deleteDoc(docRef);
+          if (this.amazon && /^monthsPK\/[^/]+\/transactions$/.test(documentAction.collectionPath)) {
+            const persisted = await this.amazon.writeBank('delete', docRef);
+            if (action === editorActionType.initial) documentAction.previousData = persisted.before;
+          } else await deleteDoc(docRef);
           console.log('Document removed');
           break;
         }
@@ -366,7 +383,9 @@ export class DbService {
             documentAction.previousData = {};
             Object.keys(dataToUse).map((k) => (documentAction.previousData[k] = snap.data()?.[k]));
           }
-          await updateDoc(docRef, dataToUse);
+          if (this.amazon && /^monthsPK\/[^/]+\/transactions$/.test(documentAction.collectionPath))
+            await this.amazon.writeBank('update', docRef, dataToUse);
+          else await updateDoc(docRef, dataToUse);
           console.log('Document updated');
           break;
         }
@@ -376,7 +395,9 @@ export class DbService {
             var snap = await getDoc(docRef);
             documentAction.previousData = snap.data();
           }
-          await updateDoc(docRef, dataToUse);
+          if (this.amazon && /^monthsPK\/[^/]+\/transactions$/.test(documentAction.collectionPath))
+            await this.amazon.writeBank('update', docRef, dataToUse);
+          else await updateDoc(docRef, dataToUse);
           console.log('Document set');
           break;
         }
@@ -527,7 +548,28 @@ export class DbService {
     return array;
   }
 
+  async matchImportedTransactions(month:string) {
+    try {
+      await this.amazon?.matchBankImport(month);
+    } catch {
+      this.amazon?.problem.next('Automatic matching could not finish. Retry Sync Amazon.');
+    }
+  }
+
+  transactionMonth(id: string): string | undefined {
+    return this.amazon?.banks.value.find((record) => record.transaction.id === id)?.month;
+  }
+
+  amazonMetadata(id: string): Partial<ITransaction> {
+    const transaction = this.amazon?.banks.value.find((record) => record.transaction.id === id)?.transaction;
+    return Object.fromEntries(
+      amazonFields.filter((field) => transaction?.[field] !== undefined).map((field) => [field, transaction[field]]),
+    );
+  }
+
   async getTransactionsForEdit(selectedTrans: ITransaction): Promise<ITransaction[]> {
+    const group = this.amazon?.groups().find((group) => group.key === (selectedTrans.xId || selectedTrans.id));
+    if (group) return group.records.map((record) => ({ ...record.transaction }));
     let modalData: ITransaction[] = new Array<ITransaction>();
     if (selectedTrans.xId != null) {
       const q = query(this.transactionCollection, where('xId', '==', selectedTrans.xId));

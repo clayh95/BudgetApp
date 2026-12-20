@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BudgetApp · Amazon collector</title>
+    <link rel="stylesheet" href="collector.css" />
+    <script type="module" src="collector.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="brand">BudgetApp</span>
+        <h1>Collect Amazon purchases</h1>
+      </header>
+      <p>Use your signed-in Amazon.com tab to collect completed payments and their order details.</p>
+      <div class="controls">
+        <button id="open-source" type="button">Open Amazon payments</button>
+        <label
+          >History<select id="days">
+            <option value="15">Last 15 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="60">Last 60 days</option>
+          </select></label
+        >
+        <button id="start" class="primary" type="button">Collect purchases</button>
+        <button id="cancel" type="button" disabled>Stop</button>
+      </div>
+      <section aria-label="Collection progress">
+        <h2 id="status" aria-live="polite">Ready</h2>
+        <p id="progress">Keep this collector tab open while collection runs.</p>
+        <div class="counts">
+          <div><strong id="payment-count">0</strong><span>Completed payments</span></div>
+          <div><strong id="order-count">0</strong><span>Orders collected</span></div>
+        </div>
+        <p id="message" role="status"></p>
+        <ul id="errors"></ul>
+        <div class="controls">
+          <button id="download" type="button" disabled>Download collected data</button
+          ><button id="clear" type="button">Clear local result</button>
+        </div>
+      </section>
+      <p class="note">
+        Pending payments are skipped. Gift-card activity is identified separately. Your Amazon password and session stay
+        in Amazon. This collector stores results for the current browser session and exports a local file; BudgetApp
+        import and matching are a separate step.
+      </p>
+    </main>
+  </body>
+</html>

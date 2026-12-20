@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { DbService } from '../core/db.service';
-import {MomentDateAdapter} from '@angular/material-moment-adapter';
-import {DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE} from '@angular/material/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MAT_DATE_FORMATS } from '@angular/material/core';
 import {MatDatepicker} from '@angular/material/datepicker';
 import {default as _rollupMoment, Moment} from 'moment';
 const moment = _rollupMoment
@@ -34,21 +34,18 @@ export class MonthYearPickerComponent {
   date = new FormControl(moment());
 
   constructor(private service: DbService) {
-      const d = new Date(`${this.service.monthYear.getValue().split('\/')[0]}\/01\/${this.service.monthYear.getValue().split('\/')[1]}`)
-      this.date.setValue(moment(d))
+    this.service.monthYear.pipe(takeUntilDestroyed()).subscribe((month) => {
+      this.date.setValue(moment(month, MMYY_FORMAT.display.dateInput, true));
+    });
   }
 
-  async chosenMonthHandler(normlizedMonth: Moment, datepicker: MatDatepicker<Moment>) {
-    const ctrlValue = this.date.value.clone();
-    ctrlValue.month(normlizedMonth.month());
-    ctrlValue.year(normlizedMonth.year());
+  async chosenMonthHandler(normalizedMonth: Moment, datepicker: MatDatepicker<Moment>) {
     datepicker.close();
-    if (await this.service.requestMonthChange(ctrlValue.format(MMYY_FORMAT.display.dateInput))) this.date.setValue(ctrlValue);
+    await this.service.requestMonthChange(normalizedMonth.format(MMYY_FORMAT.display.dateInput));
   }
 
   async NavigateMonth(increment: number) {
     const d = moment(this.date.value).add(increment, 'month');
-    if (await this.service.requestMonthChange(d.format(MMYY_FORMAT.display.dateInput))) this.date.setValue(d);
+    await this.service.requestMonthChange(d.format(MMYY_FORMAT.display.dateInput));
   }
-
 }

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BehaviorSubject, of } from 'rxjs';
+import { AmazonService } from '../amazon/amazon.service';
 import { DbService } from '../core/db.service';
 import { EditorDrawerComponent } from './editor-drawer.component';
 
@@ -11,6 +12,10 @@ describe('Drawer amount controls', () => {
         imports: [EditorDrawerComponent],
         providers: [
           provideNoopAnimations(),
+          {
+            provide: AmazonService,
+            useValue: { loadHistory: () => {}, payments: new BehaviorSubject([]), banks: new BehaviorSubject([]) },
+          },
           {
             provide: DbService,
             useValue: {
