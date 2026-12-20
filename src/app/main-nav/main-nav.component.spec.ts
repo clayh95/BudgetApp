@@ -14,8 +14,10 @@ describe('MainNavComponent', () => {
       }))
     } as unknown as BreakpointObserver;
 
+    const firstChild = { title: 'Summary' };
     const router = {
-      events
+      events,
+      routerState: { snapshot: { root: { firstChild } } }
     } as unknown as Router;
 
     const component = new MainNavComponent(breakpointObserver, router, service);
@@ -25,8 +27,19 @@ describe('MainNavComponent', () => {
     if (emitEvents) {
       events.next(new NavigationEnd(1, '/a', '/a'));
     }
-    return { component, events };
+    return { component, events, firstChild };
   }
+
+  it('shows the current page on initial load and updates after navigation', () => {
+    const { component, events, firstChild } = createComponent({} as DbService);
+    const titles = vi.fn();
+    const subscription = component.pageTitle$.subscribe(titles);
+    expect(titles).toHaveBeenLastCalledWith('Summary');
+    firstChild.title = 'Transactions';
+    events.next(new NavigationEnd(1, '/transactions', '/transactions'));
+    expect(titles).toHaveBeenLastCalledWith('Transactions');
+    subscription.unsubscribe();
+  });
 
   it('delegates undo to service', () => {
     const service = { undo: vi.fn(), redo: vi.fn() } as unknown as DbService;

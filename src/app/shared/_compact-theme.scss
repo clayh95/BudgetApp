@@ -1,0 +1,113 @@
+@use '@angular/material' as mat;
+
+$accent: #3b8d5f;
+$accent-text: #2f754e;
+$border: #dce4df;
+$shadow: 0 1px 3px rgba(21, 47, 33, 0.08);
+$overlay-shadow: 0 4px 16px rgba(21, 47, 33, 0.14);
+
+@mixin apply {
+  body {
+    font: 14px/1.4 Roboto, 'Helvetica Neue', sans-serif;
+    @include mat.toolbar-overrides((title-text-size: 17px));
+    @include mat.table-overrides((
+      header-headline-size: 13px,
+      row-item-label-text-size: 14px,
+      row-item-label-text-tracking: normal,
+      row-item-outline-color: $border,
+    ));
+    @include mat.card-overrides((
+      title-text-size: 16px,
+      elevated-container-elevation: $shadow,
+    ));
+    @include mat.dialog-overrides((
+      subhead-size: 16px,
+      supporting-text-size: 14px,
+      container-elevation-shadow: 0 6px 24px rgba(21, 47, 33, 0.18),
+    ));
+    @include mat.sidenav-overrides((container-elevation-shadow: $overlay-shadow));
+    @include mat.menu-overrides((
+      item-label-text-size: 14px,
+      item-icon-size: 20px,
+      container-elevation-shadow: $overlay-shadow,
+    ));
+    @include mat.autocomplete-overrides((container-elevation-shadow: $overlay-shadow));
+    @include mat.option-overrides((label-text-size: 14px, label-text-tracking: normal));
+    @include mat.select-overrides((
+      trigger-text-size: 14px,
+      trigger-text-tracking: normal,
+      container-elevation-shadow: $overlay-shadow,
+    ));
+    @include mat.form-field-overrides((
+      container-text-size: 14px,
+      container-text-tracking: normal,
+      filled-label-text-size: 14px,
+      outlined-label-text-size: 14px,
+      outlined-outline-color: #cbd2cd,
+      outlined-hover-outline-color: #85938a,
+    ));
+    @include mat.icon-button-overrides((icon-size: 20px));
+    @include mat.button-toggle-overrides((
+      label-text-size: 13px,
+      selected-state-background-color: $accent-text,
+      selected-state-text-color: white,
+    ));
+
+    @each $type in filled, outlined, protected, text {
+      @include mat.button-overrides((
+        #{$type}-container-shape: 3px,
+        #{$type}-label-text-size: 13px,
+        #{$type}-label-text-tracking: normal,
+        #{$type}-icon-spacing: 5px,
+      ));
+    }
+    @include mat.button-overrides((
+      filled-horizontal-padding: 10px,
+      protected-horizontal-padding: 10px,
+      outlined-horizontal-padding: 9px,
+      text-horizontal-padding: 6px,
+      text-with-icon-horizontal-padding: 6px,
+      protected-container-elevation-shadow: $shadow,
+      protected-hover-container-elevation-shadow: 0 2px 5px rgba(21, 47, 33, 0.14),
+      protected-focus-container-elevation-shadow: $shadow,
+      protected-pressed-container-elevation-shadow: none,
+    ));
+
+    @media (pointer: coarse) {
+      @include mat.form-field-overrides((container-text-size: 16px));
+    }
+  }
+
+  mat-card.mat-mdc-card {
+    border: 1px solid $border;
+  }
+
+  button.mat-primary, a.mat-primary {
+    @include mat.button-overrides((
+      filled-container-color: $accent-text,
+      protected-container-color: $accent-text,
+      text-label-text-color: $accent-text,
+      outlined-label-text-color: $accent-text,
+    ));
+    @include mat.icon-button-overrides((icon-color: $accent-text));
+  }
+
+  mat-form-field.mat-primary {
+    @include mat.form-field-overrides((
+      outlined-focus-outline-color: $accent,
+      outlined-focus-label-text-color: $accent-text,
+      filled-focus-active-indicator-color: $accent,
+      filled-focus-label-text-color: $accent-text,
+      outlined-caret-color: $accent-text,
+      filled-caret-color: $accent-text,
+    ));
+    @include mat.select-overrides((focused-arrow-color: $accent-text));
+  }
+
+  .mat-mdc-icon-button mat-icon.mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    line-height: 20px;
+  }
+}

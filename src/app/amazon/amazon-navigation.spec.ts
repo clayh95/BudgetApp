@@ -15,7 +15,7 @@ import { AmazonService } from './amazon.service';
 
 describe('Amazon purchase navigation', () => {
   const payment = {
-    id: '25',
+    id: '10',
     type: 'charge',
     amountMinorUnits: 500,
     date: '2025-12-30',
@@ -126,12 +126,13 @@ describe('Amazon purchase navigation', () => {
   });
 
   it('keeps the current page and row element until the user changes filters', async () => {
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(new Date(2025, 11, 30).getTime());
+    TestBed.inject(DbService).monthYear.next('12/2025');
     const fixture = TestBed.createComponent(AmazonComponent);
-    clock.mockRestore();
     fixture.detectChanges();
     await fixture.whenStable();
     const page = fixture.componentInstance;
+    expect(page.paginator.pageSize).toBe(10);
+    expect(page.paginator.pageSizeOptions).toEqual([10, 25, 50]);
     page.paginator.nextPage();
     fixture.detectChanges();
     const row = fixture.nativeElement.querySelector('tr[mat-row]');

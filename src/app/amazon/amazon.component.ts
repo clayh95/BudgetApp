@@ -1,11 +1,10 @@
-import { AfterViewInit, ChangeDetectorRef, Component, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
-import { combineLatest, Subscription } from 'rxjs';
-import moment, { Moment } from 'moment';
-import { MAT_MOMENT_DATE_FORMATS, provideMomentDateAdapter } from '@angular/material-moment-adapter';
+import { combineLatest, distinctUntilChanged, Subscription } from 'rxjs';
+import { DbService } from '../core/db.service';
 import { SharedModule } from '../shared/shared.module';
 import { AmazonService } from './amazon.service';
 import { AmazonBridgeService } from './amazon-bridge.service';
@@ -24,147 +23,134 @@ interface PurchaseRow {
   selector: 'app-amazon',
   standalone: true,
   imports: [SharedModule],
-  providers: [
-    provideMomentDateAdapter({
-      ...MAT_MOMENT_DATE_FORMATS,
-      display: { ...MAT_MOMENT_DATE_FORMATS.display, dateInput: 'MMMM YYYY' },
-    }),
-  ],
   template: `
     <main class="amazon-page">
-      <div class="heading">
-        <h1>Amazon purchases</h1>
-        <button
-          mat-icon-button
-          class="collector-toggle"
-          [class.connected]="connected"
-          [class.active]="setup"
-          [attr.aria-expanded]="setup"
-          aria-controls="collector-settings"
-          aria-label="Configure Chrome collector"
-          [title]="connected ? 'Chrome collector connected' : 'Connect Chrome collector'"
-          (click)="setup = !setup"
-        >
-          <mat-icon>{{ connected ? 'power' : 'power_off' }}</mat-icon>
-        </button>
-      </div>
-      <section class="setup" id="collector-settings" *ngIf="setup">
-        <div class="collector-heading">
-          <h2>Chrome collector</h2>
-          <span [class.connected]="connected">{{ connected ? 'Connected' : 'Not connected' }}</span>
-        </div>
-        <p>
-          Reload BudgetApp Amazon Collector at <strong>chrome://extensions</strong> and copy its ID here. Sign in to
-          Amazon in Chrome before syncing.
-        </p>
-        <div class="collector-controls">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Chrome extension ID</mat-label><input matInput [(ngModel)]="extensionId" [disabled]="working" />
-          </mat-form-field>
-          <button mat-stroked-button [disabled]="working" (click)="connect()">Connect collector</button>
-        </div>
-        <div class="actions">
-          <mat-form-field subscriptSizing="dynamic"
-            ><mat-label>History</mat-label
-            ><mat-select [(ngModel)]="days" [disabled]="working"
-              ><mat-option [value]="15">15 days</mat-option><mat-option [value]="30">30 days</mat-option
-              ><mat-option [value]="60">60 days</mat-option></mat-select
+      <mat-card #purchases class="purchases-card">
+        <mat-card-content>
+          <section class="setup" id="collector-settings" *ngIf="setup">
+            <div class="collector-heading">
+              <h2>Chrome collector</h2>
+              <span [class.connected]="connected">{{ connected ? 'Connected' : 'Not connected' }}</span>
+            </div>
+            <p>
+              Reload BudgetApp Amazon Collector at <strong>chrome://extensions</strong> and copy its ID here. Sign in to
+              Amazon in Chrome before syncing.
+            </p>
+            <div class="collector-controls">
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>Chrome extension ID</mat-label
+                ><input matInput [(ngModel)]="extensionId" [disabled]="working" />
+              </mat-form-field>
+              <button mat-stroked-button [disabled]="working" (click)="connect()">Connect collector</button>
+            </div>
+            <div class="actions">
+              <mat-form-field subscriptSizing="dynamic"
+                ><mat-label>History</mat-label
+                ><mat-select [(ngModel)]="days" [disabled]="working"
+                  ><mat-option [value]="15">15 days</mat-option><mat-option [value]="30">30 days</mat-option
+                  ><mat-option [value]="60">60 days</mat-option></mat-select
+                ></mat-form-field
+              >
+              <button mat-flat-button color="primary" [disabled]="working || (amazon.loading | async)" (click)="sync()">
+                <mat-icon>sync</mat-icon>Sync Amazon
+              </button>
+              <button mat-stroked-button [disabled]="working" (click)="file.click()">Import collection</button>
+              <input #file type="file" accept=".json,application/json" hidden (change)="importFile($event)" />
+            </div>
+          </section>
+          <p class="notice" role="status" *ngIf="message">{{ message }}</p>
+          <button mat-button *ngIf="waiting" (click)="controller?.abort()">Stop waiting</button>
+          <p class="error" role="alert" *ngIf="error || (amazon.problem | async)">
+            {{ error || (amazon.problem | async) }}
+          </p>
+          <mat-progress-bar *ngIf="working || (amazon.loading | async)" mode="indeterminate"></mat-progress-bar>
+          <table
+            mat-table
+            [dataSource]="source"
+            [trackBy]="trackPayment"
+            matSort
+            matSortActive="date"
+            matSortDirection="desc"
+          >
+            <ng-container matColumnDef="date"
+              ><th mat-header-cell *matHeaderCellDef mat-sort-header>Date</th>
+              <td mat-cell *matCellDef="let row">{{ row.date | date: 'MMM d, y' }}</td></ng-container
+            >
+            <ng-container matColumnDef="title"
+              ><th mat-header-cell *matHeaderCellDef>Purchase</th>
+              <td mat-cell *matCellDef="let row">
+                <button
+                  class="purchase-title"
+                  [title]="row.title"
+                  (click)="details(row.payment.id); $event.stopPropagation()"
+                >
+                  {{ row.title }}</button
+                ><small>{{ row.payment.type }} · {{ orderLabel(row.payment) }}</small>
+              </td></ng-container
+            >
+            <ng-container matColumnDef="amount"
+              ><th mat-header-cell *matHeaderCellDef mat-sort-header>Amount</th>
+              <td mat-cell *matCellDef="let row">{{ row.amount | currency }}</td></ng-container
+            >
+            <ng-container matColumnDef="linked"
+              ><th mat-header-cell *matHeaderCellDef>Budget transaction</th>
+              <td mat-cell *matCellDef="let row">
+                <span class="linked" *ngIf="row.linked">
+                  <mat-icon>link</mat-icon>
+                  <span class="transaction-label" [title]="row.linked">{{ row.linked }}</span> </span
+                ><span class="muted" *ngIf="!row.linked">{{
+                  row.payment.instrumentKind === 'card' ? 'Unlinked' : 'Gift card / other'
+                }}</span>
+              </td></ng-container
+            >
+            <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns" (click)="details(row.payment.id)"></tr>
+            <tr *matNoDataRow>
+              <td colspan="4" class="empty">
+                {{ (amazon.loading | async) ? 'Loading purchases…' : 'No matching purchases for this month.' }}
+              </td>
+            </tr>
+          </table>
+        </mat-card-content>
+      </mat-card>
+      <footer>
+        <div class="filters">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>Search purchases</mat-label><mat-icon matPrefix>search</mat-icon
+            ><input
+              matInput
+              [(ngModel)]="query"
+              (ngModelChange)="filter()"
+              placeholder="Items, order, amount or transaction"
+          /></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><mat-label>Linked status</mat-label
+            ><mat-select [(ngModel)]="linkedStatus" (selectionChange)="filter()"
+              ><mat-option value="all">All purchases</mat-option><mat-option value="linked">Linked</mat-option
+              ><mat-option value="unlinked">Unlinked</mat-option></mat-select
             ></mat-form-field
           >
-          <button mat-flat-button color="primary" [disabled]="working || (amazon.loading | async)" (click)="sync()">
-            <mat-icon>sync</mat-icon>Sync Amazon
-          </button>
-          <button mat-stroked-button [disabled]="working" (click)="file.click()">Import collection</button>
-          <input #file type="file" accept=".json,application/json" hidden (change)="importFile($event)" />
-        </div>
-      </section>
-      <p class="notice" role="status" *ngIf="message">{{ message }}</p>
-      <button mat-button *ngIf="waiting" (click)="controller?.abort()">Stop waiting</button>
-      <p class="error" role="alert" *ngIf="error || (amazon.problem | async)">
-        {{ error || (amazon.problem | async) }}
-      </p>
-      <mat-progress-bar *ngIf="working || (amazon.loading | async)" mode="indeterminate"></mat-progress-bar>
-      <div class="filters">
-        <mat-form-field
-          ><mat-label>Search purchases</mat-label><mat-icon matPrefix>search</mat-icon
-          ><input
-            matInput
-            [(ngModel)]="query"
-            (ngModelChange)="filter()"
-            placeholder="Items, order, amount or transaction"
-        /></mat-form-field>
-        <mat-form-field class="month-filter">
-          <mat-label>Purchase month</mat-label>
-          <input matInput readonly [matDatepicker]="picker" [value]="selectedMonth" (click)="picker.open()" />
-          <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
-          <mat-datepicker #picker startView="year" (monthSelected)="selectMonth($event); picker.close()"></mat-datepicker>
-        </mat-form-field>
-        <mat-form-field
-          ><mat-label>Linked status</mat-label
-          ><mat-select [(ngModel)]="linkedStatus" (selectionChange)="filter()"
-            ><mat-option value="all">All purchases</mat-option><mat-option value="linked">Linked</mat-option
-            ><mat-option value="unlinked">Unlinked</mat-option></mat-select
-          ></mat-form-field
-        >
-      </div>
-      <div class="table-scroll">
-        <table
-          mat-table
-          [dataSource]="source"
-          [trackBy]="trackPayment"
-          matSort
-          matSortActive="date"
-          matSortDirection="desc"
-        >
-          <ng-container matColumnDef="date"
-            ><th mat-header-cell *matHeaderCellDef mat-sort-header>Date</th>
-            <td mat-cell *matCellDef="let row">{{ row.date | date: 'MMM d, y' }}</td></ng-container
+          <button
+            mat-icon-button
+            class="collector-toggle"
+            [class.connected]="connected"
+            [class.active]="setup"
+            [attr.aria-expanded]="setup"
+            aria-controls="collector-settings"
+            aria-label="Configure Chrome collector"
+            [title]="connected ? 'Chrome collector connected' : 'Connect Chrome collector'"
+            (click)="toggleCollector()"
           >
-          <ng-container matColumnDef="title"
-            ><th mat-header-cell *matHeaderCellDef>Purchase</th>
-            <td mat-cell *matCellDef="let row">
-              <button
-                class="purchase-title"
-                [title]="row.title"
-                (click)="details(row.payment.id); $event.stopPropagation()"
-              >
-                {{ row.title }}</button
-              ><small>{{ row.payment.type }} · {{ orderLabel(row.payment) }}</small>
-            </td></ng-container
-          >
-          <ng-container matColumnDef="amount"
-            ><th mat-header-cell *matHeaderCellDef mat-sort-header>Amount</th>
-            <td mat-cell *matCellDef="let row">{{ row.amount | currency }}</td></ng-container
-          >
-          <ng-container matColumnDef="linked"
-            ><th mat-header-cell *matHeaderCellDef>Budget transaction</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="linked" *ngIf="row.linked">
-                <mat-icon>link</mat-icon>
-                <span class="transaction-label" [title]="row.linked">{{ row.linked }}</span> </span
-              ><span class="muted" *ngIf="!row.linked">{{
-                row.payment.instrumentKind === 'card' ? 'Unlinked' : 'Gift card / other'
-              }}</span>
-            </td></ng-container
-          >
-          <tr mat-header-row *matHeaderRowDef="columns"></tr>
-          <tr mat-row *matRowDef="let row; columns: columns" (click)="details(row.payment.id)"></tr>
-          <tr *matNoDataRow>
-            <td colspan="4" class="empty">
-              {{ (amazon.loading | async) ? 'Loading purchases…' : 'No matching purchases for ' + rangeLabel + '.' }}
-            </td>
-          </tr>
-        </table>
-      </div>
-      <div class="history-footer">
-        <div class="history-range">
-          <span aria-live="polite">{{ rangeLabel }}</span>
-          <button mat-button color="primary" (click)="loadMore()" [disabled]="working || (amazon.loading | async)">
-            <mat-icon>expand_more</mat-icon>Load more · {{ previousLabel }}
+            <mat-icon>{{ connected ? 'power' : 'power_off' }}</mat-icon>
           </button>
         </div>
-        <mat-paginator [pageSize]="25" [pageSizeOptions]="[25, 50, 100]" showFirstLastButtons></mat-paginator>
-      </div>
+        <mat-paginator
+          (page)="scrollToTop()"
+          [pageSize]="10"
+          [pageSizeOptions]="[10, 25, 50]"
+          showFirstLastButtons
+        ></mat-paginator>
+      </footer>
     </main>
   `,
   styles: [
@@ -172,35 +158,43 @@ interface PurchaseRow {
       :host {
         font-family: Roboto, 'Helvetica Neue', sans-serif;
         display: block;
+        height: 100%;
       }
       .amazon-page {
-        padding: 20px;
-        max-width: 1400px;
-        margin: auto;
+        box-sizing: border-box;
+        height: 100%;
+        display: grid;
+        grid-template-rows: minmax(100px, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 16px 6px;
+        gap: 10px;
       }
-      h1,
+      .purchases-card {
+        overflow: auto;
+        overflow-anchor: none;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+      }
+      mat-paginator {
+        margin-left: auto;
+        background: transparent;
+      }
       h2 {
         font-family: inherit;
         font-weight: 500;
         margin: 0;
+        font-size: 16px;
       }
-      h1 {
-        font-size: 24px;
-      }
-      h2 {
-        font-size: 18px;
-      }
-      .heading,
       .actions,
       .filters {
         display: flex;
         align-items: center;
         gap: 12px;
         flex-wrap: wrap;
-      }
-      .heading {
-        justify-content: space-between;
-        margin-bottom: 18px;
       }
       .actions {
         margin-top: 16px;
@@ -211,23 +205,14 @@ interface PurchaseRow {
         width: 120px;
       }
       .filters {
-        margin: 16px 0;
+        flex: 1 1 480px;
       }
       .filters mat-form-field:first-child {
         flex: 1;
         min-width: 220px;
       }
-      .month-filter {
-        width: 225px;
-      }
-      .month-filter input {
-        cursor: pointer;
-      }
-      .filters mat-form-field:last-child {
+      .filters mat-form-field:last-of-type {
         width: 170px;
-      }
-      .table-scroll {
-        overflow: auto;
       }
       table {
         width: 100%;
@@ -258,12 +243,9 @@ interface PurchaseRow {
         -webkit-box-orient: vertical;
         overflow: hidden;
         overflow-wrap: anywhere;
-      }
-      .transaction-label {
         -webkit-line-clamp: 2;
       }
       .purchase-title {
-        -webkit-line-clamp: 3;
         max-width: 100%;
         text-align: left;
         border: 0;
@@ -300,8 +282,6 @@ interface PurchaseRow {
       .muted {
         color: #677269;
       }
-      .history-footer,
-      .history-range,
       .collector-heading,
       .collector-controls {
         display: flex;
@@ -309,11 +289,9 @@ interface PurchaseRow {
         flex-wrap: wrap;
         gap: 12px;
       }
-      .history-footer,
       .collector-heading {
         justify-content: space-between;
       }
-      .history-range,
       .collector-heading span {
         font-size: 13px;
         color: #58665b;
@@ -328,8 +306,9 @@ interface PurchaseRow {
         outline-offset: 2px;
       }
       .setup {
+        margin-bottom: 12px;
         border: 1px solid #c7decd;
-        border-radius: 12px;
+        border-radius: 5px;
         padding: 18px 20px;
         background: #fff;
         box-shadow: 0 2px 6px #18382012;
@@ -354,19 +333,22 @@ interface PurchaseRow {
         text-align: center;
         white-space: normal;
       }
-      @media (max-width: 600px) {
+      @media (max-width: 800px) {
         .amazon-page {
-          padding: 12px;
+          padding: 10px 10px 4px;
+          gap: 6px;
         }
-        .heading {
-          align-items: flex-start;
+        .filters {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 6px;
         }
         .filters mat-form-field:first-child {
-          flex-basis: 100%;
+          grid-column: 1 / -1;
+          min-width: 0;
         }
-        .filters .month-filter,
-        .filters mat-form-field:last-child {
-          flex: 1 1 145px;
+        .filters mat-form-field:last-of-type {
+          width: 100%;
           min-width: 0;
         }
         .actions {
@@ -381,6 +363,8 @@ interface PurchaseRow {
   ],
 })
 export class AmazonComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('purchases', { read: ElementRef }) purchases?: ElementRef<HTMLElement>;
+
   @ViewChild(MatPaginator) paginator: MatPaginator;
 
   @ViewChild(MatSort) sort: MatSort;
@@ -412,15 +396,12 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
   controller: AbortController;
 
   connected = false;
-  rangeLabel = '';
-  previousLabel = '';
-  private firstMonth = '';
-  selectedMonth = moment().startOf('month');
-  private purchaseMonth = this.selectedMonth.format('YYYY-MM');
+  private purchaseMonth = '';
   private subscription = new Subscription();
 
   constructor(
     public amazon: AmazonService,
+    db: DbService,
     private bridge: AmazonBridgeService,
     private dialog: MatDialog,
     private changeDetector: ChangeDetectorRef,
@@ -430,15 +411,18 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
     this.source.filterPredicate = (row) =>
       (!this.query.trim() || row.search.includes(this.query.trim().toLowerCase())) &&
       (this.linkedStatus === 'all' || (this.linkedStatus === 'linked' ? !!row.linked : !row.linked));
-    this.showMonth(this.purchaseMonth);
-    this.filter();
+    this.subscription.add(
+      db.monthYear.pipe(distinctUntilChanged()).subscribe((value) => {
+        const [month, year] = value.split('/');
+        this.purchaseMonth = year + '-' + month;
+        this.amazon.loadHistory(this.purchaseMonth);
+        this.filter();
+      }),
+    );
     this.subscription.add(
       combineLatest([amazon.payments, amazon.orders, amazon.banks]).subscribe(([payments]) => {
         this.source.data = payments
-          .filter((p) => {
-            const month = p.date.slice(0, 7);
-            return month >= this.firstMonth && month <= this.purchaseMonth;
-          })
+          .filter((p) => p.date.startsWith(this.purchaseMonth + '-'))
           .map((payment) => {
             const linked =
               amazon
@@ -457,26 +441,6 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
         this.changeDetector.markForCheck();
       }),
     );
-  }
-
-  selectMonth(month: Moment) {
-    this.selectedMonth = month;
-    this.purchaseMonth = month.format('YYYY-MM');
-    this.showMonth(this.purchaseMonth);
-    this.filter();
-  }
-
-  private showMonth(month: string) {
-    this.firstMonth = month;
-    const first = moment(month, 'YYYY-MM');
-    this.rangeLabel = first.format('MMM YYYY');
-    if (month !== this.purchaseMonth) this.rangeLabel += ' – ' + moment(this.purchaseMonth, 'YYYY-MM').format('MMM YYYY');
-    this.previousLabel = first.subtract(1, 'month').format('MMM YYYY');
-    this.amazon.loadHistory(month, month !== this.purchaseMonth);
-  }
-
-  loadMore() {
-    this.showMonth(moment(this.firstMonth, 'YYYY-MM').subtract(1, 'month').format('YYYY-MM'));
   }
 
   private async checkConnection() {
@@ -502,7 +466,20 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
     this.controller?.abort();
   }
 
+  toggleCollector() {
+    this.setup = !this.setup;
+    if (this.setup) this.scrollToTop();
+  }
+
+  scrollToTop() {
+    const card = this.purchases?.nativeElement;
+    if (!card) return;
+    card.scrollTop = 0;
+    card.scrollLeft = 0;
+  }
+
   filter() {
+    this.scrollToTop();
     this.source.filter = JSON.stringify([this.query, this.linkedStatus]);
     this.source.paginator?.firstPage();
   }

@@ -1,5 +1,11 @@
+:host {
+  --app-bar-height: 60px;
+  --app-bar-inset: 10px;
+  --sidebar-width: calc(var(--mat-icon-button-state-layer-size, 32px) + 8px);
+}
+
 .sidenav {
-  width: 70px;
+  width: var(--sidebar-width);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -53,9 +59,6 @@
     align-items: center;
     width: 100%;
   }
-  ::ng-deep .mat-mdc-list-item .mat-mdc-icon-button {
-    transform: translateX(2px);
-  }
   .mat-nav-list a:hover {
     background-color: rgba(0, 0, 0, 0.08) !important;
   }
@@ -108,40 +111,41 @@
 
 .mat-toolbar.mat-primary {
   position: sticky;
-  top: 0;
+  top: var(--app-bar-inset);
   background-color: #3b8d5f;
   z-index: 500;
 }
 
-.spacer {
-  flex: 1 1 auto;
-}
-
-.spacer-small {
-  flex: .5 1 auto;
+.page-title {
+  flex: 1 1 0;
+  margin: 0;
+  font: inherit;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .save-status {
   display: flex;
   align-items: center;
   height: 100%;
-  flex: .25 1 auto;
-  min-width: 25%;
+  flex: 1 1 0;
+  justify-content: flex-end;
   .mat-icon {
     position: relative;
-    font-size: 28px;
-    height: 28px;
-    width: 28px;
+    font-size: 22px;
+    line-height: 22px;
+    height: 22px;
+    width: 22px;
   }
   .spinner {
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 22px;
   }
   ::ng-deep .mat-progress-spinner circle, .mat-spinner circle {
       stroke: white;
   }
   .save-description {
-    font-size: 11px;
+    font-size: 12px;
     font-style: italic;
     font-weight: normal;
     margin-right: 15px;
@@ -152,19 +156,20 @@
 
 .mat-toolbar {
   // box-shadow: 0 3px 1px -2px rgba(0,0,0,.2), 0 2px 2px 0 rgba(0,0,0,.14), 0 1px 5px 0 rgba(0,0,0,.12);
-  height: 75px;
-  margin: 10px;
+  height: var(--app-bar-height);
+  margin: var(--app-bar-inset) 10px 0;
   width: auto;
 }
 
 
 @media(max-width: 550px) {
-  .desktop {
-    display: none;
+  .mat-toolbar {
+    padding: 0 4px;
   }
-  app-month-year-picker {
-    margin-bottom: 10px;
+  .page-title {
+    font-size: 15px;
   }
+
 }
 
 @media(max-width: 750px) {
@@ -172,10 +177,22 @@
     display: none;
   }
   .save-status {
-    min-width: 40px;
+    flex: 0 0 32px;
   }
 }
 
 .route-content { height:100%; }
+
+// Keep the purchases controls in the viewport while the card scrolls.
+mat-sidenav-content:has(> .route-content > app-amazon) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+
+  .route-content {
+    min-height: 0;
+    height: auto;
+  }
+}
 // Summary manages its own independent scrolling regions within the remaining viewport.
 .route-content:has(> app-summary) { height:auto; }

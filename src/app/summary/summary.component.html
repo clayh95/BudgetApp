@@ -2,7 +2,6 @@
   <mat-card class="overview" [class.has-carry]="totalBudgeted > 0 && totalBudgeted === actualIncome">
     <div class="overview-heading">
       <div class="overview-title">
-        <h1>Summary</h1>
         <span class="balance-message">{{ getEmoji()[0] }} {{ getEmoji()[1] }}</span>
       </div>
       <div class="overview-totals">
@@ -96,280 +95,277 @@
           <button mat-button *ngIf="notesError" (click)="saveNotes()">Retry</button>
         </div>
       </div>
-      <div
-        class="workspace"
-        [class.mobile-detail]="isMobile && mobileDetail"
-        [class.mobile-list]="isMobile && !mobileDetail"
+    </app-section-drawer>
+    <div
+      [attr.inert]="drawerKind !== null ? '' : null"
+      class="workspace"
+      [class.mobile-detail]="isMobile && mobileDetail"
+      [class.mobile-list]="isMobile && !mobileDetail"
+    >
+      <svg
+        [class.preview-connections]="panePreviewKeys !== null"
+        class="connections"
+        aria-hidden="true"
+        [attr.viewBox]="connectionViewBox"
       >
-        <svg
-          [class.preview-connections]="panePreviewKeys !== null"
-          class="connections"
-          aria-hidden="true"
-          [attr.viewBox]="connectionViewBox"
-        >
-          <g *ngFor="let line of connectors" [style.color]="line.color">
-            <path
-              [attr.d]="line.path"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linejoin="round"
-              fill="none"
-            ></path>
-            <circle [attr.cx]="line.x1" [attr.cy]="line.y1" r="3" fill="currentColor"></circle>
-            <circle [attr.cx]="line.x2" [attr.cy]="line.y2" r="3" fill="currentColor"></circle>
-          </g>
-        </svg>
-        <mat-card class="category-list" [class.mobile-hidden]="isMobile && mobileDetail">
-          <div class="category-list-heading">
-            <h2>Categories</h2>
-            <button
-              *ngIf="searchActive"
-              mat-icon-button
-              aria-label="Clear search"
-              (click)="changeSearch({ query: '', category: null, vendor: null })"
-            >
-              <mat-icon>filter_alt_off</mat-icon>
-            </button>
-          </div>
-          <p class="search-match-count" role="status" aria-live="polite" *ngIf="searchActive">
-            {{ matchCount }} matching {{ matchCount === 1 ? 'transaction' : 'transactions' }}
-          </p>
-          <div class="category-scroll" data-scroll-key="__categories" (scroll)="rememberScroll('__categories', $event)">
-            <button
-              type="button"
-              class="category-item"
-              *ngFor="let view of categoryViews; trackBy: trackView"
-              [attr.data-category-key]="view.key"
-              [class.is-active]="isSelected(view)"
-              [class.queue-divider]="view.kind === 'uncategorized'"
-              [style.--summary-accent]="viewAccent(view.key)"
-              [class.drop-target]="dropKey === view.key"
-              [attr.aria-pressed]="isSelected(view)"
-              (click)="selectView(view, $event)"
-              (dragover)="allowPaneDrop($event); allowDrop($event, view)"
-              (dragleave)="dropKey = null"
-              (drop)="dropPane($event, view) || dropTransaction($event, view)"
-            >
-              <span class="category-emoji" *ngIf="view.kind !== 'pending'">{{ view.category.emoji }}</span>
-              <mat-icon class="pending-icon" *ngIf="view.kind === 'pending'">schedule</mat-icon>
-              <span class="category-label"
-                ><span class="category-name" [innerHTML]="view.category.name | searchHighlight: search.query"></span>
-                <small class="category-budget" *ngIf="view.kind === 'category'">{{
-                  view.category.budgeted | currency
-                }}</small>
-                <small *ngIf="view.kind === 'uncategorized'">Needs a category</small>
-                <small *ngIf="view.kind === 'pending'">Awaiting posting</small>
-                <small class="category-budget" *ngIf="view.kind === 'income'">{{
-                  view.category.budgeted | currency
-                }}</small>
-              </span>
-              <span class="category-value">
-                <span *ngIf="view.kind === 'pending' || view.kind === 'uncategorized'">{{
-                  view.transactions.length
-                }}</span>
-                <span
-                  class="category-amount"
-                  *ngIf="view.kind === 'category'"
-                  [class.red]="view.category.budgeted - view.category.spent < 0"
-                  [class.green]="view.category.budgeted - view.category.spent >= 0"
-                  >{{ view.category.budgeted - view.category.spent | currency }}</span
-                >
-                <span
-                  class="category-amount"
-                  *ngIf="view.kind === 'income'"
-                  [class.red]="actualIncome < 0"
-                  [class.green]="actualIncome >= 0"
-                  >{{ actualIncome | currency }}</span
-                >
-              </span>
-            </button>
-            <p class="no-search-results" *ngIf="searchActive && !categoryViews.length">No matching categories.</p>
-          </div>
-        </mat-card>
-        <div
-          class="panes"
-          [style.grid-template-columns]="'repeat(' + (visibleViews.length || 1) + ', minmax(0, 1fr))'"
-          [class.mobile-hidden]="isMobile && !mobileDetail"
-        >
-          <mat-card class="empty-selection" *ngIf="!visibleViews.length"
-            ><mat-icon>view_sidebar</mat-icon>
-            <h2>{{ searchActive && !categoryViews.length ? 'No matching transactions' : 'Select a category' }}</h2>
-            <p>
-              {{
-                searchActive && !categoryViews.length
-                  ? 'Try another search or clear your filters.'
-                  : 'Choose a category to view its transactions.'
-              }}
-            </p>
-            <button *ngIf="searchActive" mat-button (click)="changeSearch({ query: '', category: null, vendor: null })">
-              Clear search
-            </button></mat-card
+        <g *ngFor="let line of connectors" [style.color]="line.color">
+          <path
+            [attr.d]="line.path"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            fill="none"
+          ></path>
+          <circle [attr.cx]="line.x1" [attr.cy]="line.y1" r="3" fill="currentColor"></circle>
+          <circle [attr.cx]="line.x2" [attr.cy]="line.y2" r="3" fill="currentColor"></circle>
+        </g>
+      </svg>
+      <mat-card class="category-list" [class.mobile-hidden]="isMobile && mobileDetail">
+        <div class="category-list-heading">
+          <h2>Categories</h2>
+          <button
+            *ngIf="searchActive"
+            mat-icon-button
+            aria-label="Clear search"
+            (click)="changeSearch({ query: '', category: null, vendor: null })"
           >
-          <mat-card
-            class="transaction-pane"
-            *ngFor="let view of visibleViews; trackBy: trackView"
-            [attr.data-pane-key]="view.key"
-            [style.transform]="panePreviewOffset(view.key)"
-            [class.pane-drop-settling]="paneDropSettling"
-            [class.pane-swap-preview]="
-              panePreviewKeys && panePreviewKeys.indexOf(view.key) !== openKeys.indexOf(view.key)
-            "
+            <mat-icon>filter_alt_off</mat-icon>
+          </button>
+        </div>
+        <p class="search-match-count" role="status" aria-live="polite" *ngIf="searchActive">
+          {{ matchCount }} matching {{ matchCount === 1 ? 'transaction' : 'transactions' }}
+        </p>
+        <div class="category-scroll" data-scroll-key="__categories" (scroll)="rememberScroll('__categories', $event)">
+          <button
+            type="button"
+            class="category-item"
+            *ngFor="let view of categoryViews; trackBy: trackView"
+            [attr.data-category-key]="view.key"
+            [class.is-active]="isSelected(view)"
+            [class.queue-divider]="view.kind === 'uncategorized'"
             [style.--summary-accent]="viewAccent(view.key)"
             [class.drop-target]="dropKey === view.key"
+            [attr.aria-pressed]="isSelected(view)"
+            (click)="selectView(view, $event)"
             (dragover)="allowPaneDrop($event); allowDrop($event, view)"
             (dragleave)="dropKey = null"
             (drop)="dropPane($event, view) || dropTransaction($event, view)"
           >
-            <div class="pane-header">
-              <button
-                mat-icon-button
-                class="pane-drag-handle"
-                *ngIf="!isMobile && visibleViews.length > 1"
-                draggable="true"
-                [attr.aria-label]="'Reorder ' + view.category.name"
-                (dragstart)="startPaneDrag($event, view)"
-                (dragend)="endPaneDrag()"
+            <span class="category-emoji" *ngIf="view.kind !== 'pending'">{{ view.category.emoji }}</span>
+            <mat-icon class="pending-icon" *ngIf="view.kind === 'pending'">schedule</mat-icon>
+            <span class="category-label"
+              ><span class="category-name" [innerHTML]="view.category.name | searchHighlight: search.query"></span>
+              <small class="category-budget" *ngIf="view.kind === 'category'">{{
+                view.category.budgeted | currency
+              }}</small>
+              <small *ngIf="view.kind === 'uncategorized'">Needs a category</small>
+              <small *ngIf="view.kind === 'pending'">Awaiting posting</small>
+              <small class="category-budget" *ngIf="view.kind === 'income'">{{
+                view.category.budgeted | currency
+              }}</small>
+            </span>
+            <span class="category-value">
+              <span *ngIf="view.kind === 'pending' || view.kind === 'uncategorized'">{{
+                view.transactions.length
+              }}</span>
+              <span
+                class="category-amount"
+                *ngIf="view.kind === 'category'"
+                [class.red]="view.category.budgeted - view.category.spent < 0"
+                [class.green]="view.category.budgeted - view.category.spent >= 0"
+                >{{ view.category.budgeted - view.category.spent | currency }}</span
               >
-                <mat-icon class="rotateIcon">drag_indicator</mat-icon>
-              </button>
-              <button mat-button class="back-button" *ngIf="isMobile" (click)="backToCategories()">
-                <mat-icon>arrow_back</mat-icon> Categories
-              </button>
-              <div class="pane-title-row">
-                <h2 class="pane-heading" tabindex="-1">
-                  <span *ngIf="view.category.emoji">{{ view.category.emoji }}</span>
-                  <span [innerHTML]="view.category.name | searchHighlight: search.query"></span>
-                </h2>
-                <ng-container *ngIf="view.kind === 'category' || view.kind === 'income'">
-                  <button
-                    mat-icon-button
-                    aria-label="Edit category"
-                    matTooltip="Edit category"
-                    (click)="editCategory($event, view.category)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    mat-icon-button
-                    *ngIf="view.kind === 'category'"
-                    matTooltip="Balance from unbudgeted"
-                    aria-label="Balance from unbudgeted"
-                    [disabled]="!canBalanceCategory(view)"
-                    (click)="balanceFromUnbudgeted($event, view)"
-                  >
-                    <mat-icon>balance</mat-icon>
-                  </button>
-                </ng-container>
-                <button mat-icon-button [attr.aria-label]="'Close ' + view.category.name" (click)="closeView(view)">
-                  <mat-icon>close</mat-icon>
-                </button>
-              </div>
-              <div class="pane-summary" *ngIf="view.kind === 'category'">
-                <strong [class]="getColor(view)">{{ view.category.budgeted - view.category.spent | currency }}</strong>
-                left
-                <small
-                  >{{ view.category.budgeted | currency }} budgeted ·
-                  {{ (view.category.spent < 0 ? 0 : view.category.spent) | currency }} spent</small
-                >
-              </div>
-              <div class="pane-summary" *ngIf="view.kind === 'income'">
-                <strong [class]="getIncomeColor()">{{ actualIncome | currency }}</strong> received
-                <small>{{ view.category.budgeted | currency }} expected</small>
-              </div>
-              <div class="pane-summary" *ngIf="view.kind === 'pending'">
-                <strong>{{ totalPending | currency }}</strong> pending · {{ pendingTransactions.length }} charges
-              </div>
-              <div class="pane-summary" *ngIf="view.kind === 'uncategorized'">
-                {{ uncategorizedCount }} transactions to categorize
-              </div>
-
-              <p class="search-match-count" *ngIf="searchActive">
-                {{ view.transactions.length }} matching
-                {{ view.transactions.length === 1 ? 'transaction' : 'transactions' }}
-              </p>
-              <p
-                class="category-notes"
-                *ngIf="view.kind !== 'uncategorized' && view.kind !== 'pending' && view.category.notes"
+              <span
+                class="category-amount"
+                *ngIf="view.kind === 'income'"
+                [class.red]="actualIncome < 0"
+                [class.green]="actualIncome >= 0"
+                >{{ actualIncome | currency }}</span
               >
-                {{ view.category.notes }}
-              </p>
-            </div>
-            <div
-              class="transaction-scroll"
-              [attr.data-scroll-key]="view.key"
-              (scroll)="rememberScroll(view.key, $event)"
-            >
-              <button
-                type="button"
-                class="transaction-row"
-                [attr.data-transaction-id]="trans.id"
-                [class.search-located]="locatedTransaction?.id === trans.id"
-                [class.has-drag-handle]="showTransactionHandle(view, trans)"
-                *ngFor="let trans of view.transactions; trackBy: trackTransaction"
-                [attr.draggable]="canDragTransaction(view, trans)"
-                (dragstart)="startDrag($event, view, trans)"
-                (dragend)="endDrag()"
-                (click)="editTransaction(trans, view)"
-                [attr.aria-label]="'Edit ' + trans.description"
-              >
-                <mat-icon
-                  class="drag-handle"
-                  *ngIf="showTransactionHandle(view, trans)"
-                  [class.drag-disabled]="service.getSaveState() === 'saving'"
-                  >drag_indicator</mat-icon
-                >
-                <span
-                  class="transaction-date"
-                  [innerHTML]="trans.date | date: 'MMM d' | searchHighlight: search.query"
-                ></span>
-                <span
-                  class="transaction-description"
-                  [matTooltip]="trans.description"
-                  [matTooltipDisabled]="transactionDragging || service.getSaveState() === 'saving'"
-                  [innerHTML]="trans.description | searchHighlight: search.query"
-                ></span>
-                <span class="transaction-indicators">
-                  <mat-icon
-                    *ngIf="trans.amazonPaymentIds?.length"
-                    matTooltip="Amazon purchase linked"
-                    aria-label="Amazon purchase linked"
-                    style="color: #28783e"
-                    >shopping_bag</mat-icon
-                  >
-                  <img *ngIf="getIconFromUtils(trans.description)" [src]="getIconFromUtils(trans.description)" alt="" />
-                  <mat-icon
-                    *ngIf="trans.xId != null"
-                    class="split-icon rotateIcon"
-                    matTooltip="Split transaction"
-                    [matTooltipDisabled]="transactionDragging || service.getSaveState() === 'saving'"
-                    aria-label="Split transaction"
-                    >call_split</mat-icon
-                  >
-                  <mat-icon
-                    [class.pending-icon]="isPendingTransaction(trans)"
-                    [class.posted-icon]="!isPendingTransaction(trans)"
-                    [attr.aria-label]="trans.status || 'Posted'"
-                    >{{ isPendingTransaction(trans) ? 'schedule' : 'check_circle_outline' }}</mat-icon
-                  >
-                </span>
-                <strong
-                  class="transaction-amount"
-                  [innerHTML]="trans.amount | currency | searchHighlight: search.query"
-                ></strong>
-                <small
-                  class="transaction-notes"
-                  *ngIf="trans.notes"
-                  [innerHTML]="trans.notes | searchHighlight: search.query"
-                ></small>
-              </button>
-              <div class="empty-transactions" *ngIf="!view.transactions.length">
-                <mat-icon>{{ view.kind === 'uncategorized' ? 'task_alt' : 'receipt_long' }}</mat-icon>
-                <h3>{{ view.kind === 'uncategorized' ? 'All transactions categorized' : 'No transactions yet' }}</h3>
-              </div>
-            </div>
-          </mat-card>
+            </span>
+          </button>
+          <p class="no-search-results" *ngIf="searchActive && !categoryViews.length">No matching categories.</p>
         </div>
+      </mat-card>
+      <div
+        class="panes"
+        [style.grid-template-columns]="'repeat(' + (visibleViews.length || 1) + ', minmax(0, 1fr))'"
+        [class.mobile-hidden]="isMobile && !mobileDetail"
+      >
+        <mat-card class="empty-selection" *ngIf="!visibleViews.length"
+          ><mat-icon>view_sidebar</mat-icon>
+          <h2>{{ searchActive && !categoryViews.length ? 'No matching transactions' : 'Select a category' }}</h2>
+          <p>
+            {{
+              searchActive && !categoryViews.length
+                ? 'Try another search or clear your filters.'
+                : 'Choose a category to view its transactions.'
+            }}
+          </p>
+          <button *ngIf="searchActive" mat-button (click)="changeSearch({ query: '', category: null, vendor: null })">
+            Clear search
+          </button></mat-card
+        >
+        <mat-card
+          class="transaction-pane"
+          *ngFor="let view of visibleViews; trackBy: trackView"
+          [attr.data-pane-key]="view.key"
+          [style.transform]="panePreviewOffset(view.key)"
+          [class.pane-drop-settling]="paneDropSettling"
+          [class.pane-swap-preview]="
+            panePreviewKeys && panePreviewKeys.indexOf(view.key) !== openKeys.indexOf(view.key)
+          "
+          [style.--summary-accent]="viewAccent(view.key)"
+          [class.drop-target]="dropKey === view.key"
+          (dragover)="allowPaneDrop($event); allowDrop($event, view)"
+          (dragleave)="dropKey = null"
+          (drop)="dropPane($event, view) || dropTransaction($event, view)"
+        >
+          <div class="pane-header">
+            <button
+              mat-icon-button
+              class="pane-drag-handle"
+              *ngIf="!isMobile && visibleViews.length > 1"
+              draggable="true"
+              [attr.aria-label]="'Reorder ' + view.category.name"
+              (dragstart)="startPaneDrag($event, view)"
+              (dragend)="endPaneDrag()"
+            >
+              <mat-icon class="rotateIcon">drag_indicator</mat-icon>
+            </button>
+            <button mat-button class="back-button" *ngIf="isMobile" (click)="backToCategories()">
+              <mat-icon>arrow_back</mat-icon> Categories
+            </button>
+            <div class="pane-title-row">
+              <h2 class="pane-heading" tabindex="-1">
+                <span *ngIf="view.category.emoji">{{ view.category.emoji }}</span>
+                <span [innerHTML]="view.category.name | searchHighlight: search.query"></span>
+              </h2>
+              <ng-container *ngIf="view.kind === 'category' || view.kind === 'income'">
+                <button
+                  mat-icon-button
+                  aria-label="Edit category"
+                  matTooltip="Edit category"
+                  (click)="editCategory($event, view.category)"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  *ngIf="view.kind === 'category'"
+                  matTooltip="Balance from unbudgeted"
+                  aria-label="Balance from unbudgeted"
+                  [disabled]="!canBalanceCategory(view)"
+                  (click)="balanceFromUnbudgeted($event, view)"
+                >
+                  <mat-icon>balance</mat-icon>
+                </button>
+              </ng-container>
+              <button mat-icon-button [attr.aria-label]="'Close ' + view.category.name" (click)="closeView(view)">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            <div class="pane-summary" *ngIf="view.kind === 'category'">
+              <strong [class]="getColor(view)">{{ view.category.budgeted - view.category.spent | currency }}</strong>
+              left
+              <small
+                >{{ view.category.budgeted | currency }} budgeted ·
+                {{ (view.category.spent < 0 ? 0 : view.category.spent) | currency }} spent</small
+              >
+            </div>
+            <div class="pane-summary" *ngIf="view.kind === 'income'">
+              <strong [class]="getIncomeColor()">{{ actualIncome | currency }}</strong> received
+              <small>{{ view.category.budgeted | currency }} expected</small>
+            </div>
+            <div class="pane-summary" *ngIf="view.kind === 'pending'">
+              <strong>{{ totalPending | currency }}</strong> pending · {{ pendingTransactions.length }} charges
+            </div>
+            <div class="pane-summary" *ngIf="view.kind === 'uncategorized'">
+              {{ uncategorizedCount }} transactions to categorize
+            </div>
+
+            <p class="search-match-count" *ngIf="searchActive">
+              {{ view.transactions.length }} matching
+              {{ view.transactions.length === 1 ? 'transaction' : 'transactions' }}
+            </p>
+            <p
+              class="category-notes"
+              *ngIf="view.kind !== 'uncategorized' && view.kind !== 'pending' && view.category.notes"
+            >
+              {{ view.category.notes }}
+            </p>
+          </div>
+          <div class="transaction-scroll" [attr.data-scroll-key]="view.key" (scroll)="rememberScroll(view.key, $event)">
+            <button
+              type="button"
+              class="transaction-row"
+              [attr.data-transaction-id]="trans.id"
+              [class.search-located]="locatedTransaction?.id === trans.id"
+              [class.has-drag-handle]="showTransactionHandle(view, trans)"
+              *ngFor="let trans of view.transactions; trackBy: trackTransaction"
+              [attr.draggable]="canDragTransaction(view, trans)"
+              (dragstart)="startDrag($event, view, trans)"
+              (dragend)="endDrag()"
+              (click)="editTransaction(trans, view)"
+              [attr.aria-label]="'Edit ' + trans.description"
+            >
+              <mat-icon
+                class="drag-handle"
+                *ngIf="showTransactionHandle(view, trans)"
+                [class.drag-disabled]="service.getSaveState() === 'saving'"
+                >drag_indicator</mat-icon
+              >
+              <span
+                class="transaction-date"
+                [innerHTML]="trans.date | date: 'MMM d' | searchHighlight: search.query"
+              ></span>
+              <span
+                class="transaction-description"
+                [matTooltip]="trans.description"
+                [matTooltipDisabled]="transactionDragging || service.getSaveState() === 'saving'"
+                [innerHTML]="trans.description | searchHighlight: search.query"
+              ></span>
+              <span class="transaction-indicators">
+                <mat-icon
+                  *ngIf="trans.amazonPaymentIds?.length"
+                  matTooltip="Amazon purchase linked"
+                  aria-label="Amazon purchase linked"
+                  style="color: #28783e"
+                  >shopping_bag</mat-icon
+                >
+                <img *ngIf="getIconFromUtils(trans.description)" [src]="getIconFromUtils(trans.description)" alt="" />
+                <mat-icon
+                  *ngIf="trans.xId != null"
+                  class="split-icon rotateIcon"
+                  matTooltip="Split transaction"
+                  [matTooltipDisabled]="transactionDragging || service.getSaveState() === 'saving'"
+                  aria-label="Split transaction"
+                  >call_split</mat-icon
+                >
+                <mat-icon
+                  [class.pending-icon]="isPendingTransaction(trans)"
+                  [class.posted-icon]="!isPendingTransaction(trans)"
+                  [attr.aria-label]="trans.status || 'Posted'"
+                  >{{ isPendingTransaction(trans) ? 'schedule' : 'check_circle_outline' }}</mat-icon
+                >
+              </span>
+              <strong
+                class="transaction-amount"
+                [innerHTML]="trans.amount | currency | searchHighlight: search.query"
+              ></strong>
+              <small
+                class="transaction-notes"
+                *ngIf="trans.notes"
+                [innerHTML]="trans.notes | searchHighlight: search.query"
+              ></small>
+            </button>
+            <div class="empty-transactions" *ngIf="!view.transactions.length">
+              <mat-icon>{{ view.kind === 'uncategorized' ? 'task_alt' : 'receipt_long' }}</mat-icon>
+              <h3>{{ view.kind === 'uncategorized' ? 'All transactions categorized' : 'No transactions yet' }}</h3>
+            </div>
+          </div>
+        </mat-card>
       </div>
-    </app-section-drawer>
+    </div>
   </div>
 </div>

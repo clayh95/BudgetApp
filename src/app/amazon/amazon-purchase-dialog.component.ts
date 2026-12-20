@@ -141,9 +141,9 @@ export class AmazonPurchaseDialogComponent {
   async link() {
     this.busy = true;
     try {
-      await this.amazon.loadRecentMonths();
+      await this.amazon.loadLinkMonths();
     } catch {
-      this.error = 'Could not load recent transactions.';
+      this.error = 'Could not load transactions for linking.';
       return;
     } finally {
       this.busy = false;

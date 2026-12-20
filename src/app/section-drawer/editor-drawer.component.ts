@@ -20,7 +20,6 @@ import { DbService } from '../core/db.service';
     <app-section-drawer
       [opened]="editors.opened"
       class="compact-editor"
-      [class.is-active]="editors.category || editors.transactions"
       (closed)="editors.clearClosedDraft()"
       [label]="title"
       (closeRequested)="close()"
@@ -46,19 +45,7 @@ import { DbService } from '../core/db.service';
   styles: [
     `
       :host {
-        position: fixed;
-        top: 95px;
-        bottom: 24px;
-        left: 70px;
-        right: 10px;
-        z-index: 501;
-        pointer-events: none;
-      }
-      app-section-drawer {
-        pointer-events: none;
-      }
-      app-section-drawer.is-active {
-        pointer-events: auto;
+        display: contents;
       }
       [drawer-body] {
         height: 100%;
@@ -67,12 +54,6 @@ import { DbService } from '../core/db.service';
       h2 {
         margin: 0;
         font-size: var(--drawer-title-size, 18px);
-      }
-      @media (max-width: 700px) {
-        :host {
-          left: 10px;
-          bottom: 44px;
-        }
       }
     `,
   ],

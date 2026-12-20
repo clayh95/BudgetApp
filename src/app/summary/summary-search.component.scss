@@ -19,16 +19,19 @@
   align-items: center;
   gap: 8px;
   border: 1px solid #bdbdbd;
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 0 10px;
   height: 40px;
   background: #fff;
 }
 .search-field:focus-within {
-  border-color: #3f51b5;
+  border-color: #3b8d5f;
 }
 .search-field > mat-icon {
   color: #666;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
 input {
@@ -72,10 +75,10 @@ input {
   width: 100%;
   max-height: min(580px, calc(100dvh - 100px));
   border: 1px solid #ddd;
-  border-radius: 10px;
+  border-radius: 5px;
   background: #fff;
   color: #333;
-  box-shadow: 0 8px 28px #0003;
+  box-shadow: 0 4px 16px rgba(21, 47, 33, 0.14);
   overflow: hidden;
   font:
     14px Roboto,
@@ -159,7 +162,7 @@ small {
 }
 .filter-chip {
   border: 0;
-  border-radius: 16px;
+  border-radius: 4px;
   background: #edf6f0;
   color: #285b3c;
   display: flex;

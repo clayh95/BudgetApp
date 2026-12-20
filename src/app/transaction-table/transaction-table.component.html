@@ -94,7 +94,7 @@
         <ng-container matColumnDef="notes">
           <th mat-header-cell class="notes" *matHeaderCellDef mat-sort-header>Notes</th>
           <td mat-cell class="notes desktop" (click)="$event.stopPropagation()" *matCellDef="let row">
-            <mat-form-field subscriptSizing="dynamic" class="example-full-width">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="example-full-width">
               <input
                 matInput
                 placeholder="Notes"
@@ -110,7 +110,7 @@
         <ng-container matColumnDef="category">
           <th mat-header-cell class="category" *matHeaderCellDef mat-sort-header>Category</th>
           <td mat-cell class="category" (click)="$event.stopPropagation()" *matCellDef="let row">
-            <mat-form-field subscriptSizing="dynamic">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-select placeholder="Category" [value]="row.category">
                 <mat-option
                   [value]="''"
@@ -146,7 +146,7 @@
 </div>
 
 <div class="paginator">
-  <mat-form-field class="controlsFilter" (click)="focusSearchInput()">
+  <mat-form-field appearance="outline" class="controlsFilter" (click)="focusSearchInput()">
     <mat-chip-grid #searchChipGrid>
       <mat-chip-row *ngIf="bShowPending.getValue()" class="search-filter-chip">
         <mat-icon>error_outline</mat-icon>

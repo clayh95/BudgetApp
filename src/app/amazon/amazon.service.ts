@@ -66,7 +66,7 @@ export class AmazonService {
 
   private historyVersion = 0;
   private pending = 0;
-  private historyMonths = new Set<string>();
+  private historyMonth = '';
   private watchedOrders = new Set<string>();
 
   private historyRequested = false;
@@ -88,7 +88,7 @@ export class AmazonService {
     this.resetHistory();
     this.banks.next([]);
     if (uid && this.historyRequested) {
-      if (this.historyMonths.size) this.historyMonths.forEach((month) => this.watchMonth(month));
+      if (this.historyMonth) this.watchMonth(this.historyMonth);
       else this.loadHistory();
     }
   }
@@ -107,7 +107,7 @@ export class AmazonService {
 
   closeHistory() {
     this.historyRequested = false;
-    this.historyMonths.clear();
+    this.historyMonth = '';
     this.resetHistory();
   }
 
@@ -140,11 +140,10 @@ export class AmazonService {
     );
   }
 
-  loadHistory(month?: string, append = false) {
+  loadHistory(month?: string) {
     if (month) {
-      if (!append) this.closeHistory();
-      if (this.historyMonths.has(month)) return;
-      this.historyMonths.add(month);
+      this.closeHistory();
+      this.historyMonth = month;
       this.historyRequested = true;
       if (this.uid) this.watchMonth(month);
       return;
@@ -183,7 +182,7 @@ export class AmazonService {
           ]);
         });
       }
-      this.payments.next([...this.payments.value.filter((p) => !p.date.startsWith(month)), ...rows]);
+      this.payments.next(rows);
     });
   }
 
@@ -221,13 +220,17 @@ export class AmazonService {
     return [now, new Date(now.getFullYear(), now.getMonth() - 1, 1)].map(monthKey);
   }
 
-  async loadRecentMonths() {
-    const months = this.recentMonths();
-    const records = await this.readMonths(months);
-    this.banks.next([
-      ...this.banks.value.filter((r) => r.month === this.selectedMonth && !months.includes(r.month)),
-      ...records,
-    ]);
+  linkMonths() {
+    const month = this.selectedMonth;
+    const previous = new Date(Number(month.slice(2)), Number(month.slice(0, 2)) - 2, 1);
+    return [month, monthKey(previous)];
+  }
+
+  async loadLinkMonths() {
+    const [selected, previous] = this.linkMonths();
+    const records = await this.readMonths([previous]);
+    if (selected !== this.selectedMonth) return;
+    this.banks.next([...this.banks.value.filter((r) => r.month === selected), ...records]);
   }
 
   async loadLinked(payment: AmazonPayment) {

@@ -51,7 +51,7 @@ beforeEach(() => {
     banks: new BehaviorSubject([bank]),
     loading: new BehaviorSubject(false),
     problem: new BehaviorSubject(''),
-    recentMonths: () => ['122026', '112026'],
+    linkMonths: () => ['122026', '112026'],
     loadHistory: vi.fn(),
     closeHistory: vi.fn(),
     link: vi.fn().mockResolvedValue(undefined),
@@ -68,7 +68,7 @@ beforeEach(() => {
   });
 });
 it('Amazon table searches item context and filters by linked status', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 19).getTime());
+  TestBed.inject(DbService).monthYear.next('12/2026');
   const fixture = TestBed.createComponent(AmazonComponent);
   (fixture.componentInstance as any).dialog = dialog;
   fixture.detectChanges(false);
@@ -125,41 +125,28 @@ it('purchase-side picker searches bank transactions and filters amounts', async 
   expect(amazon.link).toHaveBeenCalledWith('b', 'p');
 });
 
-it('defaults to the calendar month, loads earlier purchases and resets the range independently of the budget', async () => {
+it('follows the budget month across a year boundary without a separate date picker or load more', async () => {
   const month = TestBed.inject(DbService).monthYear;
-  month.next('06/2025');
-  vi.spyOn(Date, 'now').mockReturnValue(new Date(2027, 0, 1).getTime());
+  month.next('01/2027');
   const rows = ['2026-12-31', '2027-01-01', '2027-01-31', '2027-02-01'].map((date) => ({ ...payment, date, id: date }));
   amazon.payments.next(rows);
   const fixture = TestBed.createComponent(AmazonComponent);
   fixture.detectChanges();
   const page = fixture.componentInstance;
-  const input = fixture.nativeElement.querySelector('.month-filter input');
-  expect(input.value).toBe('January 2027');
-  expect(amazon.loadHistory).toHaveBeenCalledWith('2027-01', false);
+  expect(fixture.nativeElement.querySelector('mat-datepicker')).toBeNull();
+  expect(fixture.nativeElement.textContent).not.toContain('Load more');
+  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2027-01');
   expect(page.source.data.map((r) => r.date)).toEqual(['2027-01-01', '2027-01-31']);
   page.query = 'butter';
   page.filter();
-  fixture.nativeElement.querySelector('.history-range button').click();
-  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2026-12', true);
+  month.next('12/2026');
   amazon.payments.next(rows);
-  expect(page.source.filteredData).toHaveLength(3);
-  expect(page.rangeLabel).toBe('Dec 2026 – Jan 2027');
-  fixture.nativeElement.querySelector('mat-datepicker-toggle button').click();
-  fixture.detectChanges();
-  await fixture.whenStable();
-  const months = document.querySelectorAll<HTMLButtonElement>('mat-year-view button.mat-calendar-body-cell');
-  expect(months).toHaveLength(12);
-  months[1].click();
-  fixture.detectChanges();
-  await fixture.whenStable();
-  expect(input.value).toBe('February 2027');
-  expect(month.value).toBe('06/2025');
   expect(page.query).toBe('butter');
-  amazon.payments.next(rows);
-  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2027-02', false);
-  expect(page.source.filteredData.map((r) => r.date)).toEqual(['2027-02-01']);
-  expect(document.querySelector('mat-year-view')).toBeNull();
+  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2026-12');
+  expect(page.source.filteredData.map((r) => r.date)).toEqual(['2026-12-31']);
+  fixture.destroy();
+  month.next('02/2027');
+  expect(amazon.loadHistory).toHaveBeenCalledTimes(2);
 });
 
 it('shows an active collector control while open and a connected plug after a successful probe', async () => {
@@ -168,11 +155,16 @@ it('shows an active collector control while open and a connected plug after a su
   bridge.connect = vi.fn().mockResolvedValue(undefined);
   const fixture = TestBed.createComponent(AmazonComponent);
   fixture.detectChanges();
-  const toggle = fixture.nativeElement.querySelector('.collector-toggle');
+  const card = fixture.nativeElement.querySelector('mat-card.purchases-card');
+  expect(card.querySelector('table')).toBeTruthy();
+  expect(card.querySelector('mat-paginator, .filters, .history-range')).toBeNull();
+  card.scrollTop = 400;
+  const toggle = fixture.nativeElement.querySelector('footer .collector-toggle');
   expect(toggle.textContent).toContain('power_off');
   toggle.click();
   await fixture.whenStable();
   fixture.detectChanges();
+  expect(card.scrollTop).toBe(0);
   expect(toggle.classList.contains('active')).toBe(true);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(toggle.querySelector('mat-icon').textContent.trim()).toBe('power');

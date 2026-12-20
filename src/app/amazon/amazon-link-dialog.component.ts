@@ -141,7 +141,7 @@ export class AmazonLinkDialogComponent {
           })
         : this.amazon
             .groups()
-            .filter((g) => g.records.every((r) => this.amazon.recentMonths().includes(r.month)))
+            .filter((g) => g.records.every((r) => this.amazon.linkMonths().includes(r.month)))
             .filter(isPostedGroup)
             .map((g) => ({
               id: g.key,

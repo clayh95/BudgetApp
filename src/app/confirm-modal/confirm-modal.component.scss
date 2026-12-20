@@ -9,9 +9,6 @@
   display: flex;
   justify-content: flex-end;
   padding-bottom: 5px;
-  button {
-    transform: scale(0.85);
-  }
 }
 
 .title {
@@ -30,8 +27,4 @@
     width: auto;
     margin-right: 6px;
   }
-}
-
-::ng-deep .mat-mdc-dialog-container .mdc-dialog__surface {
-  border-radius: 25px;
 }

@@ -45,16 +45,14 @@
       <button type="button" aria-label="Toggle sidenav" mat-icon-button (click)="drawer.toggle()" *ngIf="isHandset$ | async">
         <mat-icon aria-label="Side nav toggle icon">menu</mat-icon>
       </button>
-      <span class="spacer"><span class="desktop">Budget App</span></span>
-      <app-month-year-picker style="height:inherit"></app-month-year-picker>
-      <span class="spacer"></span>
+      <h1 class="page-title">{{ pageTitle$ | async }}</h1>
+      <app-month-year-picker></app-month-year-picker>
       <div class="save-status">
         <span class="save-description tablet">{{this.service.getSaveStatusDescription()}}</span>
         <mat-icon *ngIf="this.service.getSaveState() == 'done'">cloud_done</mat-icon>
         <mat-icon *ngIf="this.service.getSaveState() == 'error'" color="orangered">warning_amber</mat-icon>
-        <mat-spinner [diameter]="25" class="spinner" *ngIf="this.service.getSaveState() == 'saving'"></mat-spinner>
+        <mat-spinner [diameter]="22" class="spinner" *ngIf="this.service.getSaveState() == 'saving'"></mat-spinner>
       </div>
-      <span class="spacer-small"></span>
     </mat-toolbar>
     <div class="route-content">
       <router-outlet></router-outlet>

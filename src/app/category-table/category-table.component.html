@@ -62,7 +62,7 @@
             <ng-container matColumnDef="keywords">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Keywords</th>
               <td mat-cell class="keyword-chip-list" (click)="$event.stopPropagation()" *matCellDef="let row">
-                  <mat-form-field subscriptSizing="dynamic">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-chip-grid #chipList>
                       <mat-chip-row *ngFor="let keyword of row.keywords" [selectable]="selectable"
                               [removable]="removable" (removed)="removeKeyword(keyword, row.id)">
@@ -91,7 +91,7 @@
 
 
 <div card class="paginator">
-    <mat-form-field class="controlsFilter">
+    <mat-form-field appearance="outline" class="controlsFilter">
       <input matInput (keyup)="applyFilter($event.target.value)" placeholder="Search" [(ngModel)]="searchValue">
       <button *ngIf="searchValue != ''" matSuffix mat-icon-button aria-label="Clear" 
         (click)="searchValue='';applyFilter(searchValue)">
