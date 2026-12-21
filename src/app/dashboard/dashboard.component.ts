@@ -353,6 +353,8 @@ export function buildDashboardViewModel(
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
+  readonly balanceAmount = parseMoney;
+
   @ViewChild('categoryDonutCanvas') private categoryDonutCanvas: ElementRef<HTMLCanvasElement>;
   @ViewChild('vendorDonutCanvas') private vendorDonutCanvas: ElementRef<HTMLCanvasElement>;
 

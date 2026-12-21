@@ -1,3 +1,4 @@
+import { AmazonPurchaseDetailsComponent } from '../amazon/amazon-purchase-details.component';
 import { viewChild } from '@angular/core';
 import { Component, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -15,19 +16,38 @@ import { DbService } from '../core/db.service';
 @Component({
   selector: 'app-editor-drawer',
   standalone: true,
-  imports: [SharedModule, SectionDrawerComponent, CategoryModalComponent, AddTransactionComponent],
+  imports: [
+    SharedModule,
+    SectionDrawerComponent,
+    CategoryModalComponent,
+    AddTransactionComponent,
+    AmazonPurchaseDetailsComponent,
+  ],
   template: `
     <app-section-drawer
       [opened]="editors.opened"
       class="compact-editor"
-      [class.is-active]="editors.category || editors.transactions"
       (closed)="editors.clearClosedDraft()"
       [label]="title"
       (closeRequested)="close()"
     >
-      <h2 drawer-header>{{ title }}</h2>
-      <div drawer-header-actions><ng-container *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate"></ng-container></div>
+      <h2 drawer-header>
+        @if (editors.purchaseId()) {
+          <ng-container *ngTemplateOutlet="purchase()?.headerTemplate()"></ng-container>
+        } @else {
+          {{ title }}
+        }
+      </h2>
+      <div drawer-header-actions>
+        <ng-container
+          *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate"
+        ></ng-container>
+      </div>
       <div drawer-body>
+        <app-amazon-purchase-details
+          *ngIf="editors.purchaseId() as paymentId"
+          [paymentId]="paymentId"
+        ></app-amazon-purchase-details>
         <app-category-modal
           *ngIf="editors.category"
           [initialData]="editors.category"
@@ -37,6 +57,7 @@ import { DbService } from '../core/db.service';
         <app-add-transaction
           *ngIf="editors.transactions"
           [initialData]="editors.transactions"
+          (purchaseRequested)="editors.openPurchase($event)"
           (saved)="editors.finish()"
           (dismiss)="close()"
         ></app-add-transaction>
@@ -46,19 +67,7 @@ import { DbService } from '../core/db.service';
   styles: [
     `
       :host {
-        position: fixed;
-        top: 95px;
-        bottom: 24px;
-        left: 70px;
-        right: 10px;
-        z-index: 501;
-        pointer-events: none;
-      }
-      app-section-drawer {
-        pointer-events: none;
-      }
-      app-section-drawer.is-active {
-        pointer-events: auto;
+        display: contents;
       }
       [drawer-body] {
         height: 100%;
@@ -68,16 +77,11 @@ import { DbService } from '../core/db.service';
         margin: 0;
         font-size: var(--drawer-title-size, 18px);
       }
-      @media (max-width: 700px) {
-        :host {
-          left: 10px;
-          bottom: 44px;
-        }
-      }
     `,
   ],
 })
 export class EditorDrawerComponent implements OnDestroy {
+  purchase = viewChild(AmazonPurchaseDetailsComponent);
   transactionActions = viewChild(AddTransactionComponent);
   categoryActions = viewChild(CategoryModalComponent);
   @ViewChild(CategoryModalComponent) categoryEditor?: CategoryModalComponent;
@@ -87,8 +91,11 @@ export class EditorDrawerComponent implements OnDestroy {
   private monthGuard = async () =>
     (await this.close()) && (!this.previousMonthGuard || (await this.previousMonthGuard()));
   get title() {
+    if (this.editors.purchaseId()) return 'Amazon purchase details';
     if (this.editors.category) return this.editors.category.id === undefined ? 'New category' : 'Edit category';
-    return this.editors.transactions?.[0] && this.editors.transactions[0].id === undefined ? 'New transaction' : 'Edit transaction';
+    return this.editors.transactions?.[0] && this.editors.transactions[0].id === undefined
+      ? 'New transaction'
+      : 'Edit transaction';
   }
   constructor(
     public editors: EditorDrawerService,

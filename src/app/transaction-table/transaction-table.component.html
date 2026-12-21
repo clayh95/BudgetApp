@@ -41,7 +41,7 @@
                 <mat-icon *ngIf="row.xId != null" class="split-icon" style="color: purple; font-size: 1.2em"
                   >call_split</mat-icon
                 >
-                {{ row.amount | currency }}
+                <app-money [amount]="row.amount" />
               </span>
             </td>
             <td mat-footer-cell *matFooterCellDef></td>
@@ -52,7 +52,7 @@
             <th mat-header-cell class="amount" *matHeaderCellDef mat-sort-header>Amount</th>
             <td mat-cell class="amount desktop" *matCellDef="let row">
               <span class="infoBusiness desktop">
-                {{ row.amount | currency }}
+                <app-money [amount]="row.amount" />
                 <mat-icon *ngIf="row.xId != null" class="split-icon" style="color: purple; font-size: 1.2em"
                   >call_split</mat-icon
                 >
@@ -94,7 +94,7 @@
         <ng-container matColumnDef="notes">
           <th mat-header-cell class="notes" *matHeaderCellDef mat-sort-header>Notes</th>
           <td mat-cell class="notes desktop" (click)="$event.stopPropagation()" *matCellDef="let row">
-            <mat-form-field subscriptSizing="dynamic" class="example-full-width">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="example-full-width">
               <input
                 matInput
                 placeholder="Notes"
@@ -110,7 +110,7 @@
         <ng-container matColumnDef="category">
           <th mat-header-cell class="category" *matHeaderCellDef mat-sort-header>Category</th>
           <td mat-cell class="category" (click)="$event.stopPropagation()" *matCellDef="let row">
-            <mat-form-field subscriptSizing="dynamic">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-select placeholder="Category" [value]="row.category">
                 <mat-option
                   [value]="''"
@@ -146,7 +146,7 @@
 </div>
 
 <div class="paginator">
-  <mat-form-field class="controlsFilter" (click)="focusSearchInput()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="controlsFilter" (click)="focusSearchInput()">
     <mat-chip-grid #searchChipGrid>
       <mat-chip-row *ngIf="bShowPending.getValue()" class="search-filter-chip">
         <mat-icon>error_outline</mat-icon>
@@ -297,7 +297,7 @@
     </ng-container>
   </mat-autocomplete>
 
-  <div class="total desktop" [style.background]="this.getTotalColor()">{{ getTotal() | currency }}</div>
+  <div class="total desktop"><app-money [amount]="getTotal()" /></div>
 
   <mat-paginator #paginator [pageIndex]="0" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]"> </mat-paginator>
 

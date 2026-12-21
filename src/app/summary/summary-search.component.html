@@ -21,7 +21,7 @@
     <input
       #desktopInput
       aria-label="Search transactions, categories, or vendors"
-      placeholder="Search transactions…"
+      placeholder="Search"
       [value]="search.query"
       (input)="change($any($event.target).value); open = true"
       (click)="open = true"
@@ -80,7 +80,7 @@
       ><input
         cdkFocusInitial
         aria-label="Search transactions, categories, or vendors"
-        placeholder="Search transactions…"
+        placeholder="Search"
         [value]="search.query"
         (input)="change($any($event.target).value)"
         (keydown)="inputKey($event)"
@@ -137,7 +137,7 @@
               >{{ result.view.kind === 'pending' ? ' · Pending' : '' }}</small
             ></span
           >
-          <strong [innerHTML]="result.transaction.amount | currency | searchHighlight: search.query"></strong>
+          <app-money [amount]="result.transaction.amount" [highlight]="search.query" />
         </button>
       </section>
       <p class="hint" role="status" *ngIf="active && !count">No matching transactions.</p>

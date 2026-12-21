@@ -1,8 +1,9 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import * as CryptoJS from 'crypto-js';
-import { ITransactionStatus, ITransaction } from '../../src/app/core/dataTypes';
+import { ITransactionStatus } from '../../src/app/core/transaction';
 import { formatCurrency, getLocaleId } from '@angular/common';
+import { matchPostedAmazon } from './amazon-matching';
 import moment = require('moment');
 import { environment } from './environments/environments.prod';
 import * as appEnviroment from '../../src/environments/environment.prod';
@@ -33,8 +34,10 @@ export const autoImport = functions.https.onRequest(async (request, response) =>
 
     //Decrypt credentials
     const fireID = decrypt(request.header("fireID"));
-    if (fireID !== appEnviroment.environment.firebase.apiKey)
+    if (fireID !== appEnviroment.environment.firebase.apiKey) {
         response.send('App not authorized!');
+        return;
+    }
 
     const encPend:string = request.body["pendingTransactions"];
     const encPost:string = request.body["postedTransactions"];
@@ -84,54 +87,42 @@ export const autoImport = functions.https.onRequest(async (request, response) =>
     retVal = await deletePendingTransactions(transactionCollection, retVal);
     retVal = await deletePendingTransactions(previousMonthTransactionCollection, retVal);
 
-    // Add all pending transactions to the current month from WF.
-    // Anything pending will be for the current month
-    pendTrans.map(t => {
-        transactionCollection.add(t).then(() => {
-            retVal +=  `Add Pending: ${JSON.stringify(t)} to ${monthPK}\n`;
-        }).catch(e => {
-            retVal += e.toString();
-            return retVal;
-        });
-    });
+    const affectedMonths = new Set<string>();
+    async function addTransaction(t: ReturnType<typeof ConvertScrapeToTransaction>, month: string, collection: FirebaseFirestore.CollectionReference) {
+        try {
+            await collection.add(t);
+            retVal += `Add ${t.status}: ${JSON.stringify(t)} to ${month}\n`;
+            if (t.status === ITransactionStatus.posted && /amazon|amzn/i.test(t.description)) {
+                affectedMonths.add(month);
+            }
+        } catch (error) {
+            retVal += error.toString();
+        }
+    }
 
-    // Add WF transactions greater than Firebase latest date
-    postTrans
-        .filter(t => {
-            return moment(t.date, "MM/DD/YYYY").isAfter(moment(latestDate, "MM/DD/YYYY"))
-        })
-        .map(t => {
-            transactionCollection.add(t).then(r => {
-                retVal += `Add Posted: ${JSON.stringify(t)} to ${monthPK}\n`;
-            }).catch(e => {
-                retVal += e.toString();
-                return retVal;
-            });
-        });
+    await Promise.all([
+        ...pendTrans.map(t => addTransaction(t, monthPK, transactionCollection)),
+        ...postTrans
+            .filter(t => moment(t.date, "MM/DD/YYYY").isAfter(moment(latestDate, "MM/DD/YYYY")))
+            .map(t => addTransaction(t, monthPK, transactionCollection)),
+        ...postTrans
+            .filter(t => moment(t.date, "MM/DD/YYYY").isAfter(moment(previousMonthLatestDate, "MM/DD/YYYY"))
+                && moment(t.date, "MM/DD/YYYY").isBefore(moment().startOf('month')))
+            .map(t => addTransaction(t, previousMonthPK, previousMonthTransactionCollection)),
+        additionalDataCollection.doc('balances').set(balancesIn).catch(error => {
+            retVal += error.toString();
+        }),
+    ]);
 
-
-    // Add WF transactions greater than previous month's Firebase latest date, but less than current month
-    postTrans
-        .filter(t => {
-            return moment(t.date, "MM/DD/YYYY").isAfter(moment(previousMonthLatestDate, "MM/DD/YYYY"))
-                    && moment(t.date, "MM/DD/YYYY").isBefore(moment().startOf('month'));
-        })
-        .map(t => {
-            previousMonthTransactionCollection.add(t).then(r => {
-                retVal += `Add Posted: ${JSON.stringify(t)} to ${previousMonthPK}\n`;
-            }).catch(e => {
-                retVal += e.toString();
-                return retVal;
-            });
-        });
-
-    additionalDataCollection
-        .doc('balances')
-        .set(balancesIn)
-        .catch(e => {
-            retVal += e.toString();
-            return retVal;
-        });
+    if (affectedMonths.size) {
+        try {
+            const linked = await matchPostedAmazon(admin.firestore(), Array.from(affectedMonths));
+            retVal += `Amazon payments linked: ${linked}\n`;
+        } catch (error) {
+            console.error('Amazon matching failed after bank import', error);
+            retVal += 'Amazon matching failed. Retry Sync Amazon.\n';
+        }
+    }
 
     response.send(retVal);
 });
@@ -139,23 +130,12 @@ export const autoImport = functions.https.onRequest(async (request, response) =>
 
 async function deletePendingTransactions(transactionCollection: FirebaseFirestore.CollectionReference, retVal: String) {
     let ret = retVal;
-    await transactionCollection
-        .where("status", "==", "Pending")
-        .get()
-        .then(querySnapshot => {
-            querySnapshot.forEach(doc => {
-                doc.ref.delete().then(() => {
-                    ret += `Deleted doc ${doc.ref.id}\n`;
-                }).catch(e => {
-                    ret += e.toString();
-                });
-            });
-        }).then(function () {
-            ret += 'Delete complete\n';
-        }).catch(e => {
-            ret += e.toString();
-            return ret;
-        });
+    const pending = await transactionCollection.where("status", "==", "Pending").get();
+    await Promise.all(pending.docs.map(async doc => {
+        await doc.ref.delete();
+        ret += `Deleted doc ${doc.ref.id}\n`;
+    }));
+    ret += 'Delete complete\n';
     return ret;
 }
 
@@ -179,7 +159,7 @@ function decrypt(encString:string) {
     return testBytes.toString(CryptoJS.enc.Utf8);
 }
 
-function ConvertScrapeToTransaction(strTrans: Object, status:ITransactionStatus, cats: QueryDocumentSnapshot[]): ITransaction {
+function ConvertScrapeToTransaction(strTrans: Object, status:ITransactionStatus, cats: QueryDocumentSnapshot[]) {
     const desc:string = strTrans[2].replace(/\s\s+/g, ' ');
     const category:string = status === ITransactionStatus.pending ? '' : SetCategoryFromKeywords(desc, cats);
     const t = {
@@ -190,7 +170,7 @@ function ConvertScrapeToTransaction(strTrans: Object, status:ITransactionStatus,
         "notes" : "",
         "status": status
     }
-    return <ITransaction>t;
+    return t;
 }
 
 function SetCategoryFromKeywords(tDesc: string, cats: QueryDocumentSnapshot[]): string {

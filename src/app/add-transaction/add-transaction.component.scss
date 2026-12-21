@@ -5,17 +5,11 @@
 }
 
 .totals-badge {
-  border-radius: 18px;
-  padding: 4px 10px;
-  background: #3b8d5f;
-  color: white;
   font-size: 13px;
-  line-height: 1.4;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
 
   &.mismatch {
-    background: #b63838;
+    outline: 2px solid #b63838;
   }
 }
 

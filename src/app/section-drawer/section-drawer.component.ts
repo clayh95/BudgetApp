@@ -1,14 +1,15 @@
-import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 import { MatDrawer } from '@angular/material/sidenav';
 import { SharedModule } from '../shared/shared.module';
 
-/** A section-local shell. The projected content owns drafts, validation and persistence. */
+/** Shared right-side drawer. The projected content owns drafts, validation and persistence. */
 @Component({
   selector: 'app-section-drawer',
   standalone: true,
   imports: [SharedModule],
   template: ` <mat-drawer-container
     class="section-container"
+    [class.is-active]="opened"
     [hasBackdrop]="true"
     (backdropClick)="closeRequested.emit()"
   >
@@ -21,7 +22,7 @@ import { SharedModule } from '../shared/shared.module';
       [disableClose]="true"
       [style.--drawer-accent]="accent"
       [class.full-width]="fullWidth"
-      [attr.aria-label]="label"
+      [attr.aria-label]="heading"
       role="dialog"
       [attr.aria-modal]="opened ? true : null"
       (closed)="closed.emit()"
@@ -35,24 +36,32 @@ import { SharedModule } from '../shared/shared.module';
             <mat-icon>close</mat-icon>
           </button>
         </header>
-        <div class="drawer-body"><ng-content select="[drawer-body]"></ng-content></div>
+        <div class="drawer-body" #body><ng-content select="[drawer-body]"></ng-content></div>
         <footer><ng-content select="[drawer-actions]"></ng-content></footer>
       </div>
     </mat-drawer>
-    <mat-drawer-content><ng-content></ng-content></mat-drawer-content>
+    <mat-drawer-content></mat-drawer-content>
   </mat-drawer-container>`,
   styles: [
     `
       :host {
         font-family: Roboto, 'Helvetica Neue', sans-serif;
-        display: block;
-        height: 100%;
-        min-height: 0;
+        position: fixed;
+        top: calc(var(--app-bar-inset) + var(--app-bar-height));
+        bottom: 24px;
+        left: var(--sidebar-width);
+        right: 10px;
+        z-index: 501;
+        pointer-events: none;
       }
-      .section-container,
-      mat-drawer-content {
+      .section-container {
         height: 100%;
         background: transparent;
+        /* Keep outside clicks routed through the unsaved-changes check. */
+        --mat-sidenav-scrim-color: transparent;
+      }
+      .section-container.is-active {
+        pointer-events: auto;
       }
       mat-drawer {
         width: min(520px, 100%);
@@ -120,6 +129,10 @@ import { SharedModule } from '../shared/shared.module';
         border-top: 1px solid rgba(0, 0, 0, 0.12);
       }
       @media (max-width: 700px) {
+        :host {
+          left: 10px;
+          bottom: 44px;
+        }
         mat-drawer {
           width: 100%;
         }
@@ -130,7 +143,12 @@ import { SharedModule } from '../shared/shared.module';
 export class SectionDrawerComponent {
   @Input() opened = false;
   @Input() fullWidth = false;
-  @Input() label = 'Details';
+  @ViewChild('body') body?: ElementRef<HTMLElement>;
+  @Input() set label(value: string) {
+    this.heading = value;
+    if (this.body) this.body.nativeElement.scrollTop = 0;
+  }
+  heading = 'Details';
   @Input() accent = '#3b8d5f';
   @Output() closed = new EventEmitter<void>();
   @Output() closeRequested = new EventEmitter<void>();

@@ -307,6 +307,15 @@ it('uses inclusive local calendar dates across year and leap boundaries', async 
   expect(() => syncWindow(90)).toThrow();
 });
 
+it('reuses the selected budget and reads only the prior month for linking', async () => {
+  service.setSelectedMonth('012025', [{ id: 'current' } as any]);
+  memory.documents.set('monthsPK/122024/transactions/previous', { description: 'December' });
+  expect(service.linkMonths()).toEqual(['012025', '122024']);
+  await service.loadLinkMonths();
+  expect(memory.reads).toEqual(['monthsPK/122024/transactions']);
+  expect(service.banks.value.map((r) => r.transaction.id)).toEqual(['current', 'previous']);
+});
+
 it('watches only requested payment months and referenced orders, ignoring stale callbacks', () => {
   const stop = vi.fn();
   memory.watch.mockReturnValue(stop);
@@ -324,17 +333,17 @@ it('watches only requested payment months and referenced orders, ignoring stale 
   expect(memory.watch.mock.calls[1][0]).toEqual({ path: 'amazonOrders', filters: [['id', 'in', ['order']]] });
   memory.watch.mock.calls[1][1]({ docs: [] });
   expect(service.loading.value).toBe(false);
-  service.loadHistory('2026-12', true);
+  service.loadHistory('2026-12');
   expect(memory.watch.mock.calls[2][0].filters).toEqual([
     ['date', '>=', '2026-12-01'],
     ['date', '<', '2027-01-01'],
   ]);
   memory.watch.mock.calls[2][1](snapshot('2026-12-31'));
-  expect(memory.watch).toHaveBeenCalledTimes(3);
-  expect(service.payments.value).toHaveLength(2);
+  expect(memory.watch).toHaveBeenCalledTimes(4);
+  expect(service.payments.value.map((p) => p.date)).toEqual(['2026-12-31']);
   service.loadHistory('2024-02');
-  expect(stop).toHaveBeenCalledTimes(3);
-  expect(memory.watch.mock.calls[3][0].filters).toEqual([
+  expect(stop).toHaveBeenCalledTimes(4);
+  expect(memory.watch.mock.calls[4][0].filters).toEqual([
     ['date', '>=', '2024-02-01'],
     ['date', '<', '2024-03-01'],
   ]);

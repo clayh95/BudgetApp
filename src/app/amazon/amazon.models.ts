@@ -1,4 +1,4 @@
-import { ITransaction } from '../core/dataTypes';
+import { ITransaction } from '../core/transaction';
 
 export interface AmazonItem {
   title: string;

@@ -16,8 +16,8 @@
       outlined-focus-outline-color: #3b8d5f,
       outlined-focus-label-text-color: #2f754e,
       outlined-label-text-color: #606b63,
-      outlined-label-text-size: 15px,
-      outlined-label-text-populated-size: 15px,
+      outlined-label-text-size: 14px,
+      outlined-label-text-populated-size: 14px,
     )
   );
   @include mat.select-overrides(
@@ -62,7 +62,7 @@ button.delete-controls:not(:disabled) {
   color: #a63f39;
   background: #fff6f5;
   box-shadow: inset 0 0 0 1px #f1cfca;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 button.delete-controls:hover:not(:disabled) {
   background: #fce8e5;

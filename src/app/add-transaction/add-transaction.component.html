@@ -5,7 +5,7 @@
       [class.mismatch]="!totalsMatch"
       [matTooltip]="totalsMatch ? 'Transaction total' : 'Split totals do not match'"
     >
-      {{ newTotal | currency }}
+      <app-money [amount]="newTotal" />
     </span>
     <button
       mat-icon-button
@@ -42,7 +42,7 @@
 </ng-template>
 <div class="editor-content" [attr.inert]="saving ? '' : null">
   <p class="editor-error" role="alert" *ngIf="error">{{ error }}</p>
-  <p class="editor-error" role="alert" *ngIf="!totalsMatch">Split amounts must total {{ origTotal | currency }}.</p>
+  <p class="editor-error" role="alert" *ngIf="!totalsMatch">Split amounts must total <app-money [amount]="origTotal" variant="neutral" />.</p>
   <div
     [@deleteEnterLeave]
     [@.disabled]="disableDeleteAnimations"
@@ -107,6 +107,7 @@
     *ngIf="data.length"
     [records]="data"
     [disabled]="dirty || saving || isAdd()"
+    (purchaseRequested)="purchaseRequested.emit($event)"
     (linksChanged)="refreshAmazonLinks()"
   ></app-transaction-amazon-links>
 
@@ -129,7 +130,7 @@
       </button>
       <div class="pending-delete-fields">
         <div>{{ t.date }}</div>
-        <div>{{ t.amount | currency }}</div>
+        <div><app-money [amount]="t.amount" /></div>
         <div>{{ t.description }}</div>
         <div>{{ t.notes }}</div>
         <div>{{ t.category }}</div>

@@ -33,7 +33,7 @@
                   <button type="button" class="row-edit"><span *ngIf="row.emoji">{{row.emoji}}&nbsp;&nbsp;</span>{{row.name}}</button>
                   <div>
                     <span class="percentage" *ngIf="row.name.toLowerCase() != 'income'">{{getPercentage(+row.budgeted) | percent:'1.0-2'}}</span>
-                    <span class="budgeted">{{row.budgeted | currency}}</span>
+                    <span class="budgeted"><app-money [amount]="row.budgeted" variant="neutral" /></span>
                   </div>
                 </div>
               </td>
@@ -44,7 +44,7 @@
             <ng-container matColumnDef="budgeted">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Budgeted</th>
               <td mat-cell class="desktop category-amount" *matCellDef="let row">
-                <span>{{row.budgeted | currency}}</span>
+                <span><app-money [amount]="row.budgeted" variant="neutral" /></span>
               </td>
               <td mat-footer-cell *matFooterCellDef></td>
             </ng-container>
@@ -62,7 +62,7 @@
             <ng-container matColumnDef="keywords">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Keywords</th>
               <td mat-cell class="keyword-chip-list" (click)="$event.stopPropagation()" *matCellDef="let row">
-                  <mat-form-field subscriptSizing="dynamic">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-chip-grid #chipList>
                       <mat-chip-row *ngFor="let keyword of row.keywords" [selectable]="selectable"
                               [removable]="removable" (removed)="removeKeyword(keyword, row.id)">
@@ -91,7 +91,7 @@
 
 
 <div card class="paginator">
-    <mat-form-field class="controlsFilter">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="controlsFilter">
       <input matInput (keyup)="applyFilter($event.target.value)" placeholder="Search" [(ngModel)]="searchValue">
       <button *ngIf="searchValue != ''" matSuffix mat-icon-button aria-label="Clear" 
         (click)="searchValue='';applyFilter(searchValue)">

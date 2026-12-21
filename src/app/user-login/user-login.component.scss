@@ -1,9 +1,23 @@
 .userImage {
-  border-radius: 25px;
+  width: var(--mat-icon-button-state-layer-size, 32px);
+  height: var(--mat-icon-button-state-layer-size, 32px);
+  border-radius: 50%;
   cursor: pointer;
 }
 
 .loginControls {
+  position: relative;
+  .badge {
+    position: absolute;
+    top: -5px;
+    right: -3px;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    background: white;
+    border-radius: 50%;
+    pointer-events: none;
+  }
   display: flex;
   .name {
     padding-top: 10px;

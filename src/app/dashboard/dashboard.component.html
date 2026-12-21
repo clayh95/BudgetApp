@@ -2,12 +2,7 @@
   <div class="kpi-grid">
     <mat-card class="kpi-card">
       <mat-card-title>Available</mat-card-title>
-      <div
-        class="metric-chip"
-        [class.negative]="viewModel.stats.unbudgeted < 0"
-        [class.positive]="viewModel.stats.unbudgeted >= 0">
-        {{viewModel.stats.unbudgeted | currency}}
-      </div>
+      <app-money class="money-stat" [amount]="viewModel.stats.unbudgeted" />
     </mat-card>
     <mat-card class="kpi-card">
       <mat-card-title>Pending Total</mat-card-title >
@@ -17,12 +12,7 @@
         tabindex="0"
         [matMenuTriggerFor]="pendingKpiActions"
         [attr.aria-label]="'Actions for pending total'">
-        <span
-          class="metric-chip"
-          [class.positive]="viewModel.stats.pendingTotal >= 0"
-          [class.negative]="viewModel.stats.pendingTotal < 0">
-          {{viewModel.stats.pendingTotal | currency}}
-        </span>
+        <app-money class="money-stat" [amount]="viewModel.stats.pendingTotal" />
         <span class="row-actions">
           <span class="row-chevron" aria-hidden="true">
             <mat-icon>chevron_right</mat-icon>
@@ -170,12 +160,7 @@
                   <mat-icon *ngIf="item.isWatched" class="vendor-watch-icon" aria-hidden="true">visibility</mat-icon>
                 </span>
               </div>
-              <span
-                class="metric-chip vendor-mapping-spend"
-                [class.positive]="item.remaining >= 0"
-                [class.negative]="item.remaining < 0">
-                {{item.remaining | currency}}
-              </span>
+              <app-money class="vendor-mapping-spend" [amount]="item.remaining" />
             </span>
           </div>
         </div>
@@ -192,7 +177,7 @@
                   <mat-icon *ngIf="item.usesFallbackIcon" class="category-card-fallback-icon" aria-hidden="true">category</mat-icon>
                 </span>
                 <span class="dashboard-chart-legend-label">{{item.label}}</span>
-                <span class="metric-chip dashboard-chart-legend-value">{{item.spent | currency}}</span>
+                <span class="dashboard-chart-legend-value"><app-money [amount]="item.spent" variant="neutral" /></span>
               </div>
             </div>
           </ng-container>
@@ -307,7 +292,7 @@
                 <span class="vendor-mapping-name">{{ item.displayName }}</span>
                 <mat-icon *ngIf="item.isWatched" class="vendor-watch-icon" aria-hidden="true">visibility</mat-icon>
               </div>
-              <span class="metric-chip vendor-mapping-spend">{{-item.spent | currency}}</span>
+              <span class="vendor-mapping-spend"><app-money [amount]="-item.spent" /></span>
             </span>
           </div>
         </div>
@@ -324,7 +309,7 @@
                   <mat-icon *ngIf="item.usesFallbackIcon" class="vendor-fallback-icon" aria-hidden="true">storefront</mat-icon>
                 </span>
                 <span class="dashboard-chart-legend-label">{{item.label}}</span>
-                <span class="metric-chip dashboard-chart-legend-value">{{item.spent | currency}}</span>
+                <span class="dashboard-chart-legend-value"><app-money [amount]="item.spent" variant="neutral" /></span>
               </div>
             </div>
           </ng-container>
@@ -367,7 +352,7 @@
               [attr.aria-label]="'Actions for ' + item.category.name">
               <span>
                 {{item.category.name}}
-                <span class="metric-chip amount-inline">{{-item.spent | currency}}</span>
+                <span class="amount-inline"><app-money [amount]="-item.spent" /></span>
               </span>
               <span class="row-actions">
                 <mat-menu #topSpendActionsMenu="matMenu">
@@ -404,7 +389,12 @@
                 <mat-icon *ngIf="isCreditCardRisk(balance)" class="risk-icon">notification_important</mat-icon>
               </span>
               <span class="balance-value-wrap">
-                {{balance.value}}
+                @let amount = balanceAmount(balance.value);
+                @if (amount !== null) {
+                  <app-money [amount]="amount" variant="neutral" />
+                } @else {
+                  {{ balance.value }}
+                }
               </span>
             </div>
           </mat-list-item>

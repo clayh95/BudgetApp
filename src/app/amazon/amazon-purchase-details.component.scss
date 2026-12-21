@@ -1,0 +1,142 @@
+.payment-header,
+.payment-method,
+.order-heading,
+.order-heading a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.payment-header,
+.order-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.payment-header {
+  padding-right: 6px;
+  font-weight: 500;
+}
+.payment-header app-money {
+  font-size: 14px;
+}
+.payment-method {
+  font-size: 13px;
+  color: #46564a;
+}
+.payment-method span {
+  margin-left: auto;
+}
+.payment-method mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+.order-heading a {
+  color: #2f754e;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  gap: 4px;
+}
+.order-heading a:hover,
+.bank-transaction:hover > span {
+  text-decoration: underline;
+}
+.order-heading mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+.order p {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.items .item:first-child {
+  padding-top: 0;
+}
+.items .item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.order-details + .order-details {
+  margin-top: 12px;
+}
+.order:not(:has(.order-details)) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.linked-record {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.linked-record + .linked-record {
+  margin-top: 14px;
+}
+.bank-transaction {
+  display: grid;
+  flex: 1 1 230px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  color: #2f754e;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.bank-transaction app-money {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.bank-transaction small {
+  grid-column: 1;
+  font-weight: 400;
+}
+.budget-link button[mat-stroked-button] {
+  min-height: 32px;
+}
+button.unlink:not(:disabled) {
+  color: #a63f39;
+  border-color: #f1cfca;
+  background: #fff6f5;
+}
+button.unlink:hover:not(:disabled) {
+  background: #fce8e5;
+}
+.charges {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.charges summary,
+.charge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.charges summary {
+  color: #2f754e;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.charges summary::-webkit-details-marker {
+  display: none;
+}
+.charges[open] mat-icon {
+  transform: rotate(180deg);
+}
+.charges small {
+  margin-top: 10px;
+}
+.charge {
+  justify-content: space-between;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

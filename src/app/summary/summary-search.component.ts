@@ -25,7 +25,7 @@ import {
   hasSummarySearch,
   summaryTransactionResults,
 } from './summary-search';
-import { SearchHighlightPipe } from './search-highlight.pipe';
+import { SearchHighlightPipe } from '../shared/search-highlight.pipe';
 
 @Component({
   selector: 'app-summary-search',

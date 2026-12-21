@@ -62,6 +62,7 @@ export class AddTransactionComponent implements AfterViewInit {
       this.initialize();
     }
   }
+  @Output() purchaseRequested = new EventEmitter<string>();
   @Output() saved = new EventEmitter<void>();
   @Output() dismiss = new EventEmitter<void>();
   saving = false;

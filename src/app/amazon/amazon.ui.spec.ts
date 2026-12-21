@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { BehaviorSubject } from 'rxjs';
+import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { DbService } from '../core/db.service';
 import { AmazonComponent } from './amazon.component';
 import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
@@ -51,7 +52,7 @@ beforeEach(() => {
     banks: new BehaviorSubject([bank]),
     loading: new BehaviorSubject(false),
     problem: new BehaviorSubject(''),
-    recentMonths: () => ['122026', '112026'],
+    linkMonths: () => ['122026', '112026'],
     loadHistory: vi.fn(),
     closeHistory: vi.fn(),
     link: vi.fn().mockResolvedValue(undefined),
@@ -68,9 +69,8 @@ beforeEach(() => {
   });
 });
 it('Amazon table searches item context and filters by linked status', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 19).getTime());
+  TestBed.inject(DbService).monthYear.next('12/2026');
   const fixture = TestBed.createComponent(AmazonComponent);
-  (fixture.componentInstance as any).dialog = dialog;
   fixture.detectChanges(false);
   await fixture.whenStable();
   fixture.detectChanges(false);
@@ -91,7 +91,9 @@ it('Amazon table searches item context and filters by linked status', async () =
   fixture.detectChanges(false);
   expect(fixture.componentInstance.source.filteredData).toHaveLength(1);
   fixture.nativeElement.querySelector('.purchase-title').click();
-  expect(dialog.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { paymentId: 'p' } }));
+  await fixture.whenStable();
+  expect(TestBed.inject(EditorDrawerService).purchaseId()).toBe('p');
+  expect(dialog.open).not.toHaveBeenCalled();
 });
 it('transaction-side picker searches full order IDs and links only on confirmation', async () => {
   TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'payment', groupId: 'b' } });
@@ -110,56 +112,72 @@ it('transaction-side picker searches full order IDs and links only on confirmati
   expect(amazon.link).toHaveBeenCalledWith('b', 'p');
   expect(close).toHaveBeenCalledWith(true);
 });
-it('purchase-side picker searches bank transactions and filters amounts', async () => {
+it('filters bank transactions by inclusive calendar dates and shows purchase details', async () => {
   TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'bank', paymentId: 'p' } });
   const fixture = TestBed.createComponent(AmazonLinkDialogComponent);
   fixture.detectChanges(false);
   const component = fixture.componentInstance;
+  await fixture.whenStable();
+  fixture.detectChanges();
   component.query = 'household';
   expect(component.rows).toHaveLength(1);
-  component.amount = 14;
+  const root = fixture.nativeElement;
+  expect(root.querySelector('h2').textContent).toContain('Ceramic butter dish');
+  expect(root.querySelector('h2 small').textContent).toContain('Dec 3, 2026');
+  expect(root.querySelector('h2 app-money').textContent).toBe('$12.00');
+  expect(root.querySelector('.context, input[type=number], input[type=date]')).toBeNull();
+  expect(root.querySelectorAll('.mat-form-field-appearance-outline')).toHaveLength(4);
+  expect(root.querySelectorAll('mat-datepicker-toggle')).toHaveLength(2);
+  expect(root.querySelector('.bank-filters > mat-form-field mat-select').textContent).toContain('Unlinked');
+  expect(component.startDate.format('YYYY-MM-DD')).toBe('2026-11-01');
+  expect(component.endDate.format('YYYY-MM-DD')).toBe('2026-12-31');
+  component.startDate = component.endDate.clone().date(5);
   expect(component.rows).toHaveLength(0);
-  component.amount = 12;
+  component.startDate = component.endDate.clone().date(4);
+  component.endDate = component.startDate.clone();
+  expect(component.rows).toHaveLength(1);
   component.selected = 'b';
   await component.link();
   expect(amazon.link).toHaveBeenCalledWith('b', 'p');
 });
 
-it('defaults to the calendar month, loads earlier purchases and resets the range independently of the budget', async () => {
+it.each([
+  ['012025', '122024', '2024-12-01', '2025-01-31'],
+  ['022024', '012024', '2024-01-01', '2024-02-29'],
+])('uses the selected budget month %s for both date pickers', async (selected, previous, start, end) => {
+  amazon.linkMonths = () => [selected, previous];
+  TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'bank', paymentId: 'p' } });
+  const fixture = TestBed.createComponent(AmazonLinkDialogComponent);
+  fixture.detectChanges();
+  expect(fixture.componentInstance.startDate.format('YYYY-MM-DD')).toBe(start);
+  expect(fixture.componentInstance.endDate.format('YYYY-MM-DD')).toBe(end);
+  fixture.nativeElement.querySelector('mat-datepicker-toggle button').click();
+  await fixture.whenStable();
+  expect(document.querySelector('mat-calendar')).toBeTruthy();
+});
+
+it('follows the budget month across a year boundary without a separate date picker or load more', async () => {
   const month = TestBed.inject(DbService).monthYear;
-  month.next('06/2025');
-  vi.spyOn(Date, 'now').mockReturnValue(new Date(2027, 0, 1).getTime());
+  month.next('01/2027');
   const rows = ['2026-12-31', '2027-01-01', '2027-01-31', '2027-02-01'].map((date) => ({ ...payment, date, id: date }));
   amazon.payments.next(rows);
   const fixture = TestBed.createComponent(AmazonComponent);
   fixture.detectChanges();
   const page = fixture.componentInstance;
-  const input = fixture.nativeElement.querySelector('.month-filter input');
-  expect(input.value).toBe('January 2027');
-  expect(amazon.loadHistory).toHaveBeenCalledWith('2027-01', false);
+  expect(fixture.nativeElement.querySelector('mat-datepicker')).toBeNull();
+  expect(fixture.nativeElement.textContent).not.toContain('Load more');
+  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2027-01');
   expect(page.source.data.map((r) => r.date)).toEqual(['2027-01-01', '2027-01-31']);
   page.query = 'butter';
   page.filter();
-  fixture.nativeElement.querySelector('.history-range button').click();
-  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2026-12', true);
+  month.next('12/2026');
   amazon.payments.next(rows);
-  expect(page.source.filteredData).toHaveLength(3);
-  expect(page.rangeLabel).toBe('Dec 2026 – Jan 2027');
-  fixture.nativeElement.querySelector('mat-datepicker-toggle button').click();
-  fixture.detectChanges();
-  await fixture.whenStable();
-  const months = document.querySelectorAll<HTMLButtonElement>('mat-year-view button.mat-calendar-body-cell');
-  expect(months).toHaveLength(12);
-  months[1].click();
-  fixture.detectChanges();
-  await fixture.whenStable();
-  expect(input.value).toBe('February 2027');
-  expect(month.value).toBe('06/2025');
   expect(page.query).toBe('butter');
-  amazon.payments.next(rows);
-  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2027-02', false);
-  expect(page.source.filteredData.map((r) => r.date)).toEqual(['2027-02-01']);
-  expect(document.querySelector('mat-year-view')).toBeNull();
+  expect(amazon.loadHistory).toHaveBeenLastCalledWith('2026-12');
+  expect(page.source.filteredData.map((r) => r.date)).toEqual(['2026-12-31']);
+  fixture.destroy();
+  month.next('02/2027');
+  expect(amazon.loadHistory).toHaveBeenCalledTimes(2);
 });
 
 it('shows an active collector control while open and a connected plug after a successful probe', async () => {
@@ -168,18 +186,25 @@ it('shows an active collector control while open and a connected plug after a su
   bridge.connect = vi.fn().mockResolvedValue(undefined);
   const fixture = TestBed.createComponent(AmazonComponent);
   fixture.detectChanges();
-  const toggle = fixture.nativeElement.querySelector('.collector-toggle');
+  const card = fixture.nativeElement.querySelector('mat-card.purchases-card');
+  expect(card.querySelector('table')).toBeTruthy();
+  expect(card.querySelector('mat-paginator, .filters, .history-range')).toBeNull();
+  card.scrollTop = 400;
+  const toggle = fixture.nativeElement.querySelector('footer .collector-toggle');
   expect(toggle.textContent).toContain('power_off');
   toggle.click();
   await fixture.whenStable();
   fixture.detectChanges();
+  expect(card.scrollTop).toBe(400);
+  expect(card.querySelector('.setup')).toBeNull();
+  expect(fixture.nativeElement.querySelector('mat-drawer[aria-label="Chrome collector"] .setup')).toBeTruthy();
   expect(toggle.classList.contains('active')).toBe(true);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(toggle.querySelector('mat-icon').textContent.trim()).toBe('power');
   expect(fixture.nativeElement.querySelector('.setup').textContent).toContain('Connected');
 });
 
-it('keeps history, sync and import inside the collector card after connecting', async () => {
+it('keeps history, sync and import inside the collector drawer after connecting', async () => {
   const bridge = TestBed.inject(AmazonBridgeService);
   bridge.connect = vi.fn().mockResolvedValue(undefined);
   const fixture = TestBed.createComponent(AmazonComponent);
@@ -194,7 +219,8 @@ it('keeps history, sync and import inside the collector card after connecting', 
   expect(actions.textContent).toContain('History');
   expect(actions.textContent).toContain('Sync Amazon');
   expect(actions.textContent).toContain('Import collection');
-  root.querySelector('.collector-toggle').click();
+  root.querySelector('#collector-settings button[aria-label="Close panel"]').click();
   fixture.detectChanges();
+  expect(root.querySelector('.collector-toggle').getAttribute('aria-expanded')).toBe('false');
   expect(root.querySelector('.actions')).toBeNull();
 });

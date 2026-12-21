@@ -1,9 +1,20 @@
-/* You can add global styles to this file, and also import other style files */
+@use '@angular/material' as mat
+@use 'app/shared/compact-theme'
 @import "@ctrl/ngx-emoji-mart/picker";
 
-:root
-  --mat-button-toggle-selected-state-background-color: dodgerblue
-  --mat-button-toggle-selected-state-text-color: #fff
+html
+  @include mat.all-component-densities(-4)
+
+  @media (pointer: coarse), (max-width: 700px)
+    @include mat.all-component-densities(-2)
+
+mat-paginator
+  @include mat.paginator-overrides((page-size-select-width: 72px, form-field-container-height: 32px, form-field-container-vertical-padding: 4px))
+
+  @media (pointer: coarse), (max-width: 700px)
+    @include mat.paginator-overrides((form-field-container-height: 40px, form-field-container-vertical-padding: 8px))
+
+@include compact-theme.apply
 
 .material-symbols-outlined
   font-variation-settings: 'FILL' 0, 'wght' 250, 'GRAD' 0, 'opsz' 24

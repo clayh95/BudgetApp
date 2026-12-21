@@ -2,7 +2,7 @@ import { EditorDrawerComponent } from '../section-drawer/editor-drawer.component
 import { Component, ViewChild } from '@angular/core';
 import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
 import { Observable } from 'rxjs';
-import { map, withLatestFrom, filter } from 'rxjs/operators';
+import { map, withLatestFrom, filter, startWith } from 'rxjs/operators';
 import { Router, NavigationEnd } from '@angular/router';
 import { MatSidenav } from '@angular/material/sidenav';
 import { DbService } from '../core/db.service';
@@ -24,8 +24,14 @@ export class MainNavComponent {
 
   //can this be put into a service?
   isHandset$: Observable<boolean>;
+  readonly pageTitle$: Observable<string | undefined>;
     
   constructor(private breakpointObserver: BreakpointObserver, router: Router, public service: DbService) {
+    this.pageTitle$ = router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => router.routerState.snapshot.root.firstChild?.title)
+    );
     this.isHandset$ = this.breakpointObserver.observe(Breakpoints.Handset)
       .pipe(
         map(result => result.matches)

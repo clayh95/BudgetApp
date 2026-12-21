@@ -2,6 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, of } from 'rxjs';
+import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { SummaryComponent } from './summary.component';
 import { DbService } from '../core/db.service';
 import { ICategory, ITransaction } from '../core/dataTypes';
@@ -58,6 +59,18 @@ describe('Summary browser', () => {
     fixture.detectChanges();
   });
   afterEach(() => fixture.destroy());
+
+  it('colors the unbudgeted amount like a category balance, including zero', () => {
+    component.totalBudgeted = 100;
+    for (const income of [120, 100, 80]) {
+      component.actualIncome = income;
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      const chip = fixture.nativeElement.querySelector('.unbudgeted .amount-chip');
+      expect(chip.classList.contains('green')).toBe(income >= 100);
+      expect(chip.classList.contains('red')).toBe(income < 100);
+    }
+  });
 
   it('renders an unselected browser, then opens a category without expanding the list', () => {
     expect(fixture.nativeElement.textContent).toContain('Select a category');
@@ -318,6 +331,19 @@ describe('Summary browser', () => {
     db.updateDocument.mockResolvedValue(true);
     expect(await component.requestCloseDrawer()).toBe(true);
     expect(db.updateDocument).toHaveBeenLastCalledWith('102026', 'monthsPK', { summary: 'Changed' });
+  });
+
+  it('keeps the summary draft on cancellation and switches drawers after confirmation', async () => {
+    const editors = TestBed.inject(EditorDrawerService);
+    component.drawerKind = 'transaction';
+    component.transactionEditor = { dirty: true, saving: false } as any;
+    await component.openPurchase('p');
+    expect(component.drawerKind).toBe('transaction');
+    expect(editors.purchaseId()).toBeNull();
+    dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+    await component.openPurchase('p');
+    expect(component.drawerKind).toBeNull();
+    expect(editors.purchaseId()).toBe('p');
   });
 
   it('asks before leaving a changed editor and keeps the draft when declined', async () => {

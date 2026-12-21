@@ -16,7 +16,7 @@
             <div class="summary-info">
                 <span style="flex:2;text-align:end;">{{row.description.replace(' Starting Balance', '')}}:</span>
                 <span style="flex:.1"></span>
-                <span [class]="getColor(row)" style="flex:1;text-align:start;">{{row.amount | currency}}</span>
+                <span style="flex:1;text-align:start;"><app-money [amount]="row.amount" /></span>
             </div>
         </li>
     </ul>
