@@ -8,6 +8,7 @@ import { SharedModule } from '../shared/shared.module';
 import { AmazonService } from './amazon.service';
 import { AmazonBridgeService } from './amazon-bridge.service';
 import { AmazonPayment, signedAmazonAmount } from './amazon.models';
+import { SectionDrawerComponent } from '../section-drawer/section-drawer.component';
 import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 
 interface PurchaseRow {
@@ -21,48 +22,12 @@ interface PurchaseRow {
 @Component({
   selector: 'app-amazon',
   standalone: true,
-  imports: [SharedModule],
+  imports: [SharedModule, SectionDrawerComponent],
   template: `
     <main class="amazon-page">
       <mat-card #purchases class="purchases-card">
         <mat-card-content>
-          <section class="setup" id="collector-settings" *ngIf="setup">
-            <div class="collector-heading">
-              <h2>Chrome collector</h2>
-              <span [class.connected]="connected">{{ connected ? 'Connected' : 'Not connected' }}</span>
-            </div>
-            <p>
-              Reload BudgetApp Amazon Collector at <strong>chrome://extensions</strong> and copy its ID here. Sign in to
-              Amazon in Chrome before syncing.
-            </p>
-            <div class="collector-controls">
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-label>Chrome extension ID</mat-label
-                ><input matInput [(ngModel)]="extensionId" [disabled]="working" />
-              </mat-form-field>
-              <button mat-stroked-button [disabled]="working" (click)="connect()">Connect collector</button>
-            </div>
-            <div class="actions">
-              <mat-form-field subscriptSizing="dynamic"
-                ><mat-label>History</mat-label
-                ><mat-select [(ngModel)]="days" [disabled]="working"
-                  ><mat-option [value]="15">15 days</mat-option><mat-option [value]="30">30 days</mat-option
-                  ><mat-option [value]="60">60 days</mat-option></mat-select
-                ></mat-form-field
-              >
-              <button mat-flat-button color="primary" [disabled]="working || (amazon.loading | async)" (click)="sync()">
-                <mat-icon>sync</mat-icon>Sync Amazon
-              </button>
-              <button mat-stroked-button [disabled]="working" (click)="file.click()">Import collection</button>
-              <input #file type="file" accept=".json,application/json" hidden (change)="importFile($event)" />
-            </div>
-          </section>
-          <p class="notice" role="status" *ngIf="message">{{ message }}</p>
-          <button mat-button *ngIf="waiting" (click)="controller?.abort()">Stop waiting</button>
-          <p class="error" role="alert" *ngIf="error || (amazon.problem | async)">
-            {{ error || (amazon.problem | async) }}
-          </p>
-          <mat-progress-bar *ngIf="working || (amazon.loading | async)" mode="indeterminate"></mat-progress-bar>
+          <ng-container *ngIf="!setup" [ngTemplateOutlet]="feedback"></ng-container>
           <table
             mat-table
             [dataSource]="source"
@@ -89,8 +54,8 @@ interface PurchaseRow {
             >
             <ng-container matColumnDef="amount"
               ><th mat-header-cell *matHeaderCellDef mat-sort-header>Amount</th>
-              <td mat-cell *matCellDef="let row"><app-money [amount]="row.amount" /></td></ng-container
-            >
+              <td mat-cell *matCellDef="let row"><app-money [amount]="row.amount" /></td
+            ></ng-container>
             <ng-container matColumnDef="linked"
               ><th mat-header-cell *matHeaderCellDef>Budget transaction</th>
               <td mat-cell *matCellDef="let row">
@@ -151,6 +116,55 @@ interface PurchaseRow {
         ></mat-paginator>
       </footer>
     </main>
+    <app-section-drawer
+      class="compact-editor"
+      id="collector-settings"
+      label="Chrome collector"
+      [opened]="setup"
+      (closeRequested)="setup = false"
+    >
+      <h2 drawer-header>Chrome collector</h2>
+      <div drawer-body>
+        <section class="setup" *ngIf="setup">
+          <div class="collector-heading" [class.connected]="connected">
+            <mat-icon>{{ connected ? 'power' : 'power_off' }}</mat-icon>
+            {{ connected ? 'Connected' : 'Not connected' }}
+          </div>
+          <p>Reload BudgetApp Amazon Collector at <strong>chrome://extensions</strong> and paste its ID below.</p>
+          <div class="collector-controls">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Chrome extension ID</mat-label
+              ><input matInput [(ngModel)]="extensionId" [disabled]="working" />
+            </mat-form-field>
+            <button mat-stroked-button [disabled]="working" (click)="connect()">Connect collector</button>
+          </div>
+          <p>Sign in to Amazon in Chrome before syncing.</p>
+          <div class="actions">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"
+              ><mat-label>History</mat-label
+              ><mat-select [(ngModel)]="days" [disabled]="working"
+                ><mat-option [value]="15">15 days</mat-option><mat-option [value]="30">30 days</mat-option
+                ><mat-option [value]="60">60 days</mat-option></mat-select
+              ></mat-form-field
+            >
+            <button mat-flat-button color="primary" [disabled]="working || (amazon.loading | async)" (click)="sync()">
+              <mat-icon>sync</mat-icon>Sync Amazon
+            </button>
+            <button mat-stroked-button [disabled]="working" (click)="file.click()">Import collection</button>
+            <input #file type="file" accept=".json,application/json" hidden (change)="importFile($event)" />
+          </div>
+        </section>
+        <ng-container *ngIf="setup" [ngTemplateOutlet]="feedback"></ng-container>
+      </div>
+    </app-section-drawer>
+    <ng-template #feedback>
+      <p class="notice" role="status" *ngIf="message">{{ message }}</p>
+      <button mat-button *ngIf="waiting" (click)="controller?.abort()">Stop waiting</button>
+      <p class="error" role="alert" *ngIf="error || (amazon.problem | async)">
+        {{ error || (amazon.problem | async) }}
+      </p>
+      <mat-progress-bar *ngIf="working || (amazon.loading | async)" mode="indeterminate"></mat-progress-bar>
+    </ng-template>
   `,
   styleUrl: './amazon.component.scss',
 })
@@ -260,7 +274,6 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
 
   toggleCollector() {
     this.setup = !this.setup;
-    if (this.setup) this.scrollToTop();
   }
 
   scrollToTop() {

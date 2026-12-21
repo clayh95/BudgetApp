@@ -26,7 +26,7 @@ h2 {
   font-family: inherit;
   font-weight: 500;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--drawer-title-size, 16px);
 }
 .actions,
 .filters {
@@ -34,11 +34,6 @@ h2 {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-}
-.actions {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #dce8df;
 }
 .actions mat-form-field {
   width: 120px;
@@ -110,22 +105,15 @@ td.mat-column-linked {
 .muted {
   color: #677269;
 }
-.collector-heading,
-.collector-controls {
+.collector-heading {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.collector-heading {
-  justify-content: space-between;
-}
-.collector-heading span {
+  gap: 6px;
   font-size: 13px;
+  font-weight: 500;
   color: #58665b;
 }
-.connected,
-.collector-heading .connected {
+.connected {
   color: #28783e;
 }
 .collector-toggle.active {
@@ -134,21 +122,25 @@ td.mat-column-linked {
   outline-offset: 2px;
 }
 .setup {
-  margin-bottom: 12px;
-  border: 1px solid #c7decd;
-  border-radius: 5px;
-  padding: 18px 20px;
-  background: #fff;
-  box-shadow: 0 2px 6px #18382012;
+  margin-bottom: 16px;
 }
 .setup p {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   color: #46564a;
-  margin: 8px 0 16px;
+  margin: 8px 0 14px;
+}
+.collector-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #dce8df;
 }
 .collector-controls mat-form-field {
-  width: min(400px, 100%);
+  width: 100%;
 }
 .error {
   color: #ae2525;

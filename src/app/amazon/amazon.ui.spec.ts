@@ -195,14 +195,16 @@ it('shows an active collector control while open and a connected plug after a su
   toggle.click();
   await fixture.whenStable();
   fixture.detectChanges();
-  expect(card.scrollTop).toBe(0);
+  expect(card.scrollTop).toBe(400);
+  expect(card.querySelector('.setup')).toBeNull();
+  expect(fixture.nativeElement.querySelector('mat-drawer[aria-label="Chrome collector"] .setup')).toBeTruthy();
   expect(toggle.classList.contains('active')).toBe(true);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(toggle.querySelector('mat-icon').textContent.trim()).toBe('power');
   expect(fixture.nativeElement.querySelector('.setup').textContent).toContain('Connected');
 });
 
-it('keeps history, sync and import inside the collector card after connecting', async () => {
+it('keeps history, sync and import inside the collector drawer after connecting', async () => {
   const bridge = TestBed.inject(AmazonBridgeService);
   bridge.connect = vi.fn().mockResolvedValue(undefined);
   const fixture = TestBed.createComponent(AmazonComponent);
@@ -217,7 +219,8 @@ it('keeps history, sync and import inside the collector card after connecting', 
   expect(actions.textContent).toContain('History');
   expect(actions.textContent).toContain('Sync Amazon');
   expect(actions.textContent).toContain('Import collection');
-  root.querySelector('.collector-toggle').click();
+  root.querySelector('#collector-settings button[aria-label="Close panel"]').click();
   fixture.detectChanges();
+  expect(root.querySelector('.collector-toggle').getAttribute('aria-expanded')).toBe('false');
   expect(root.querySelector('.actions')).toBeNull();
 });
