@@ -22,6 +22,8 @@ import { AmazonOrder, AmazonPayment, BankGroup, BankRecord, amazonFields, paymen
 import {
   amazonSearchText,
   automaticMatches,
+  bankLinkFields,
+  paymentWindow,
   groupBanks,
   isPostedGroup,
   mergeOrder,
@@ -265,14 +267,12 @@ export class AmazonService {
     if (!this.recentMonths().includes(month)) return;
     this.requireUser();
     const generation = this.generation;
-    const year = Number(month.slice(2)),
-      index = Number(month.slice(0, 2)) - 1;
-    const iso = (m: number, d: number) => new Date(Date.UTC(year, m, d)).toISOString().slice(0, 10);
+    const { start, end } = paymentWindow(month);
     const snapshot = await getDocs(
       query(
         collection(this.firestore, 'amazonPayments'),
-        where('date', '>=', iso(index, -6)),
-        where('date', '<=', iso(index + 1, 7)),
+        where('date', '>=', start),
+        where('date', '<=', end),
       ),
     );
     if (generation !== this.generation || snapshot.empty) return;
@@ -461,12 +461,7 @@ export class AmazonService {
         .filter(Boolean)
         .map((p) => this.paymentSearch(p))
         .join(' ');
-      const fields = {
-        amazonPaymentIds: ids,
-        amazonMatchMethod: method,
-        amazonAutoMatchDisabled: method === 'manual',
-        amazonSearchText: searchText,
-      };
+      const fields = bankLinkFields(ids, method, searchText);
       refs.forEach((ref) => tx.update(ref, fields));
       tx.update(paymentRef, { linkedGroupId: groupId, linkedTransactionPaths: refs.map((ref) => ref.path) });
       return fields;

@@ -1,16 +1,17 @@
 {
   "compilerOptions": {
     "module": "commonjs",
+    "types": ["node"],
     "noImplicitReturns": true,
     "noUnusedLocals": false,
     "outDir": "lib",
     "sourceMap": true,
     "strict": false,
-    "target": "es5",
+    "target": "es2018",
     "allowSyntheticDefaultImports": true,
     "experimentalDecorators": true,
     "moduleResolution": "node",
-    "lib": ["es6", "dom"]
+    "lib": ["es2018", "dom"]
   },
   "compileOnSave": true,
   "include": [
