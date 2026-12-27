@@ -63,7 +63,11 @@ interface PurchaseRow {
                   <mat-icon>link</mat-icon>
                   <span class="transaction-label" [title]="row.linked">{{ row.linked }}</span> </span
                 ><span class="muted" *ngIf="!row.linked">{{
-                  row.payment.instrumentKind === 'card' ? 'Unlinked' : 'Gift card / other'
+                  row.payment.instrumentKind === 'card'
+                    ? 'Unlinked'
+                    : row.payment.instrumentKind === 'gift-card'
+                      ? 'Gift card'
+                      : 'Unknown payment method'
                 }}</span>
               </td></ng-container
             >
