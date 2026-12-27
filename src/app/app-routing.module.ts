@@ -23,6 +23,11 @@ export const routes: Routes = [
     component: AmazonComponent,
     canDeactivate: [() => inject(EditorDrawerService).requestClose()],
   },
+  {
+    path: 'import-history',
+    title: 'Import History',
+    loadComponent: () => import('./import-history/import-history.component').then(m => m.ImportHistoryComponent),
+  },
   { path: 'csv', title: 'Import CSV', component: CsvImportComponent },
   {
     path: 'categories',

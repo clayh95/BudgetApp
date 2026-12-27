@@ -1,0 +1,141 @@
+<main>
+  <mat-card #card
+    ><mat-card-content>
+      <table
+        mat-table
+        [dataSource]="source"
+        [trackBy]="trackRun"
+        matSort
+        matSortActive="startedAt"
+        matSortDirection="desc"
+        aria-label="Automatic bank imports"
+      >
+        <ng-container matColumnDef="startedAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Date &amp; time</th>
+          <td mat-cell *matCellDef="let row">
+            <button class="row-edit" type="button">{{ row.startedAt | date: 'MMM d, y, h:mm a' }}</button>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <td mat-cell *matCellDef="let row">
+            <span class="badge" [attr.data-status]="row.status">{{ row.status }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="postedAdded">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Posted added</th>
+          <td mat-cell *matCellDef="let row">{{ row.postedAdded }}</td>
+        </ng-container>
+        <ng-container matColumnDef="pendingAdded">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Pending added</th>
+          <td mat-cell *matCellDef="let row">{{ row.pendingAdded }}</td>
+        </ng-container>
+        <ng-container matColumnDef="linked">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Amazon</th>
+          <td mat-cell *matCellDef="let row">{{ amazon(row) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="duration">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Duration</th>
+          <td mat-cell *matCellDef="let row">
+            {{ row.duration < 0 ? '—' : (row.duration / 1000 | number: '1.1-1') + ' s' }}
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: columns"
+          (click)="selected.set(row.id)"
+          [class.active]="selected() === row.id"
+        ></tr>
+        <tr *matNoDataRow>
+          <td class="empty" [attr.colspan]="columns.length" role="status">
+            {{
+              history().message ||
+                (history().rows.length ? 'No matching imports.' : 'No automatic imports recorded yet.')
+            }}
+          </td>
+        </tr>
+      </table>
+    </mat-card-content>
+  </mat-card>
+  <footer>
+    <div class="filters">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Search imports</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input
+          matInput
+          type="search"
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event); paginator.firstPage(); scrollToTop()"
+          placeholder="Merchant, category or issue"
+        />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Status</mat-label>
+        <mat-select [ngModel]="status()" (ngModelChange)="status.set($event); paginator.firstPage(); scrollToTop()">
+          <mat-option value="">All statuses</mat-option>
+          @for (value of ['Success', 'Warning', 'Failed', 'Running']; track value) {
+            <mat-option [value]="value">{{ value }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <mat-paginator
+      #paginator
+      (page)="scrollToTop()"
+      [pageSize]="10"
+      [pageSizeOptions]="[10, 25, 50]"
+      showFirstLastButtons
+    ></mat-paginator>
+  </footer>
+</main>
+<app-section-drawer
+  class="compact-editor"
+  [opened]="!!detail()"
+  [label]="'Import details ' + selected()"
+  (closeRequested)="selected.set('')"
+>
+  <h2 drawer-header>Import details</h2>
+  <div drawer-body>
+    @if (detail(); as run) {
+      <span class="badge" [attr.data-status]="run.status">{{ run.status }}</span>
+      @for (issue of run.issues; track issue) {
+        <p class="issue">{{ issue }}</p>
+      }
+      <dl>
+        <dt>Started</dt>
+        <dd>{{ run.startedAt | date: 'medium' }}</dd>
+        <dt>Finished</dt>
+        <dd>{{ (run.finishedAt | date: 'medium') || '—' }}</dd>
+        <dt>Budget months</dt>
+        <dd>
+          @for (month of run.months; track month) {
+            {{ month.slice(0, 2) }}/{{ month.slice(2) }}
+          } @empty {
+            —
+          }
+        </dd>
+        <dt>Posted</dt>
+        <dd>{{ run.postedReceived }} received · {{ run.postedAdded }} added · {{ run.postedSkipped }} skipped</dd>
+        <dt>Pending</dt>
+        <dd>{{ run.pendingReceived }} received · {{ run.pendingAdded }} added · {{ run.pendingRemoved }} removed</dd>
+        <dt>Balances</dt>
+        <dd>{{ run.balances }}</dd>
+        <dt>Amazon payments</dt>
+        <dd>{{ amazon(run) }}</dd>
+      </dl>
+      <h3>Added transactions</h3>
+      @for (t of run.transactions; track $index) {
+        <div class="entry">
+          <div>
+            {{ t.description }}<small>{{ t.date }} · {{ t.status }} · {{ t.category || 'Uncategorized' }}</small>
+          </div>
+          <strong>{{ t.amount | currency }}</strong>
+        </div>
+      } @empty {
+        <p>No transactions recorded.</p>
+      }
+    }
+  </div>
+</app-section-drawer>
