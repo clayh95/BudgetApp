@@ -1,6 +1,6 @@
 /* Runs only in Chrome's isolated content-script world. Never exports page HTML or session data. */
 (() => {
-  if (globalThis.BudgetAmazonPage?.version === 1) return;
+  if (globalThis.BudgetAmazonPage?.version === 2) return;
   const origin = 'https://www.amazon.com';
   const paymentsPath = '/cpe/yourpayments/transactions';
   let lease = null;
@@ -111,10 +111,14 @@
         fail('SOURCE_CHANGED', 'An Amazon amount disagrees with its payment type.');
       }
       const ids = [...new Set(leaves.flatMap(orderIdsIn))];
-      const name = text(row.querySelector('[data-testid="method-details-name"]')) || null;
-      const lastFour = text(row.querySelector('[data-testid="method-details-number"]')) || null;
-      if (lastFour && !/^\d{4}$/.test(lastFour))
+      // Amazon renders the masked suffix either separately or inside the method name.
+      const label = text(row.querySelector('[data-testid="method-details-name"]'));
+      const number = text(row.querySelector('[data-testid="method-details-number"]'));
+      const combined = label.match(/^(.+?)\s+•{4}\s*(\d{4})$/);
+      if ((number && !/^\d{4}$/.test(number)) || (combined && number && combined[2] !== number))
         fail('SOURCE_CHANGED', 'An Amazon masked payment method could not be read.');
+      const name = combined?.[1] || label || null;
+      const lastFour = number || combined?.[2] || null;
       const instrumentKind = name === 'Amazon Gift Card' ? 'gift-card' : lastFour ? 'card' : 'unknown';
       const merchant =
         leaves.find(
@@ -252,7 +256,7 @@
   }
 
   const api = {
-    version: 1,
+    version: 2,
     claim(runId) {
       if (lease && lease.id !== runId && !lease.cancelled && lease.expires > Date.now()) {
         fail('RUN_BUSY', 'Another collector is already using this Amazon tab.');

@@ -112,6 +112,29 @@ it('transaction-side picker searches full order IDs and links only on confirmati
   expect(amazon.link).toHaveBeenCalledWith('b', 'p');
   expect(close).toHaveBeenCalledWith(true);
 });
+it('shows the bank charge above one search bar and inclusive Material date pickers', async () => {
+  TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'payment', groupId: 'b' } });
+  const fixture = TestBed.createComponent(AmazonLinkDialogComponent);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  const root = fixture.nativeElement;
+  const component = fixture.componentInstance;
+  expect(root.querySelector('h2').textContent).toContain('Amazon bank charge');
+  expect(root.querySelector('h2 small').textContent).toContain('Dec 4, 2026');
+  expect(root.querySelector('h2 app-money').textContent).toBe('$12.00');
+  expect(root.querySelector('.context, mat-select, input[type=number], input[type=date]')).toBeNull();
+  expect(root.querySelectorAll('.mat-form-field-appearance-outline')).toHaveLength(3);
+  expect(root.querySelectorAll('mat-datepicker-toggle')).toHaveLength(2);
+  expect(component.startDate.format('YYYY-MM-DD')).toBe('2026-11-01');
+  expect(component.endDate.format('YYYY-MM-DD')).toBe('2026-12-31');
+  component.query = '12.00';
+  component.startDate = component.endDate.clone().date(4);
+  expect(component.rows).toHaveLength(0);
+  component.startDate = component.endDate.clone().date(3);
+  component.endDate = component.startDate.clone();
+  expect(component.rows).toHaveLength(1);
+});
+
 it('filters bank transactions by inclusive calendar dates and shows purchase details', async () => {
   TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { mode: 'bank', paymentId: 'p' } });
   const fixture = TestBed.createComponent(AmazonLinkDialogComponent);

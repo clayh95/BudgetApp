@@ -40,8 +40,11 @@
 .bank-filters mat-form-field {
   min-width: 0;
 }
+.search-only,
 .date-fields {
   grid-column: 1 / -1;
+}
+.date-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 @media (max-width: 540px) {

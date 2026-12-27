@@ -350,3 +350,34 @@ it('watches only requested payment months and referenced orders, ignoring stale 
   january(snapshot('2027-01-01'));
   expect(service.payments.value).toEqual([]);
 });
+
+it('keeps a repaired payment at its existing ID and uses that ID when linking across repeat syncs', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 15));
+  const card = { ...payment, orders: [{ orderId: '111-0000000-0000001', orderUrl: '' }] };
+  const legacy = { ...card, instrumentName: 'Visa •••• 0001', instrumentKind: 'unknown' as const, lastFour: null };
+  const fingerprint = (p: AmazonPayment) =>
+    webcrypto.subtle
+      .digest('SHA-256', new TextEncoder().encode(observationText(p)))
+      .then((b) => Buffer.from(b).toString('hex'));
+  const id = (await fingerprint(legacy)) + '-0';
+  seed([bankRecord()], [{ ...legacy, id, observationFingerprint: await fingerprint(legacy) }]);
+  const input = {
+    schemaVersion: 1,
+    source: 'amazon.com-wallet-dom',
+    status: 'partial',
+    orders: [],
+    payments: [{ ...card, observationFingerprint: await fingerprint(card) }],
+  };
+  await service.importCollection(input, 15);
+  await service.importCollection(input, 15);
+  expect([...memory.documents.keys()].filter((k) => k.startsWith('amazonPayments/'))).toEqual(['amazonPayments/' + id]);
+  expect(memory.documents.get('amazonPayments/' + id)).toMatchObject({
+    instrumentKind: 'card',
+    instrumentName: 'Visa',
+    lastFour: '0001',
+    automaticBankMatchEligible: true,
+    linkedTransactionPaths: [path],
+  });
+  expect(memory.documents.get(path).amazonPaymentIds).toEqual([id]);
+});

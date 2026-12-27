@@ -87,7 +87,12 @@ const summaryLabels: Record<string, string> = {
         </div>
         <div class="payment-method">
           <mat-icon>credit_card</mat-icon>
-          {{ p.instrumentName }} {{ p.lastFour ? '•••• ' + p.lastFour : '' }}
+          {{
+            p.instrumentKind === 'unknown'
+              ? 'Unknown payment method'
+              : p.instrumentName || (p.instrumentKind === 'gift-card' ? 'Gift card' : 'Card')
+          }}
+          {{ p.lastFour ? '•••• ' + p.lastFour : '' }}
           <span>{{ p.type | titlecase }}</span>
         </div>
       </section>

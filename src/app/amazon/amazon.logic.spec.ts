@@ -184,3 +184,22 @@ it.skipIf(!existsSync(privateExport))(
     expect(new Set(result.payments.map((p) => p.id)).size).toBe(97);
   },
 );
+
+it('validates legacy masked labels and rebuilds the same IDs as separate card fields', async () => {
+  const legacy = payment({ instrumentKind: 'unknown', instrumentName: 'Visa •••• 0001', lastFour: null });
+  const old = await payload([legacy, { ...legacy, occurrence: 1 }]);
+  const current = await payload([payment(), payment({ occurrence: 1 })]);
+  expect(await validateAmazonImport(old)).toEqual(await validateAmazonImport(current));
+  old.payments[0].instrumentName = 'Visa •••• 9999';
+  await expect(validateAmazonImport(old)).rejects.toThrow();
+});
+
+it('keeps gift cards and unsupported labels ineligible for bank matching', async () => {
+  const input = await payload([
+    payment({ instrumentKind: 'gift-card', instrumentName: 'Amazon Gift Card', lastFour: null }),
+    payment({ instrumentKind: 'unknown', instrumentName: 'Other 0001', lastFour: null }),
+  ]);
+  const { payments } = await validateAmazonImport(input);
+  expect(payments.map((p) => p.instrumentKind)).toEqual(['gift-card', 'unknown']);
+  expect(payments.every((p) => !p.automaticBankMatchEligible)).toBe(true);
+});

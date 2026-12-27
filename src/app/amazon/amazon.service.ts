@@ -27,6 +27,7 @@ import {
   groupBanks,
   isPostedGroup,
   mergeOrder,
+  legacyMaskedId,
   validateAmazonImport,
 } from './amazon.logic';
 
@@ -269,11 +270,7 @@ export class AmazonService {
     const generation = this.generation;
     const { start, end } = paymentWindow(month);
     const snapshot = await getDocs(
-      query(
-        collection(this.firestore, 'amazonPayments'),
-        where('date', '>=', start),
-        where('date', '<=', end),
-      ),
+      query(collection(this.firestore, 'amazonPayments'), where('date', '>=', start), where('date', '<=', end)),
     );
     if (generation !== this.generation || snapshot.empty) return;
     const payments = snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as AmazonPayment);
@@ -333,6 +330,10 @@ export class AmazonService {
       const orderIds = new Set(incoming.payments.flatMap((p) => p.orders.map((o) => o.orderId)));
       incoming.orders = incoming.orders.filter((o) => orderIds.has(o.orderId));
       const previous = new Map(this.orders.value.map((order) => [order.orderId, order]));
+      const legacyIds = new Map(
+        await Promise.all(incoming.payments.map(async (p) => [p.id, await legacyMaskedId(p)] as const)),
+      );
+      const resolvedIds = new Map<string, string>();
       const documents = [
         ...incoming.orders.map((order) => ({
           ref: doc(this.firestore, 'amazonOrders', order.orderId),
@@ -348,23 +349,37 @@ export class AmazonService {
         this.requireUser();
         if (generation !== this.generation) throw new Error('Sign-in changed during import. Retry after signing in.');
         const chunk = documents.slice(i, i + 200);
-        await runTransaction(this.firestore, async (tx) => {
+        const written = await runTransaction(this.firestore, async (tx) => {
           // Serialize imports while merging richer order details from the current database state.
           const snapshots = await Promise.all(chunk.map((entry) => tx.get(entry.ref)));
+          // Only probe the alternative ID for a new card. Honor an existing canonical record first.
+          const targets = await Promise.all(
+            chunk.map(async ({ ref }, index) => {
+              const legacy = legacyIds.get(ref.id);
+              if (!legacy || snapshots[index].exists()) return ref;
+              const alternate = doc(this.firestore, 'amazonPayments', legacy);
+              return (await tx.get(alternate)).exists() ? alternate : ref;
+            }),
+          );
           chunk.forEach((entry, index) => {
             const current = snapshots[index].data();
             const data =
               entry.ref.parent.id === 'amazonOrders'
                 ? mergeOrder(current as AmazonOrder | undefined, entry.data as AmazonOrder)
                 : entry.data;
-            tx.set(entry.ref, { ...data, lastCollectedAt: new Date().toISOString() }, { merge: true });
+            tx.set(targets[index], { ...data, lastCollectedAt: new Date().toISOString() }, { merge: true });
           });
+          return targets;
         });
+        written.forEach((ref, index) => resolvedIds.set(chunk[index].ref.id, ref.id));
       }
       if (generation !== this.generation) throw new Error('Sign-in changed.');
       if (incoming.payments.length) {
         const banks = await this.readMonths(window.months);
-        const payments = incoming.payments.map((p) => ({ ...this.payment(p.id), ...p }));
+        const payments = incoming.payments.map((p) => {
+          const id = resolvedIds.get(p.id) ?? p.id;
+          return { ...this.payment(id), ...p, id };
+        });
         await this.refreshLinkedSearch(payments, incoming.orders, banks);
         if (generation !== this.generation) throw new Error('Sign-in changed.');
         await this.matchScope(payments, banks);
