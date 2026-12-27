@@ -1,3 +1,4 @@
+import { ImportHistory } from './import-history';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import * as CryptoJS from 'crypto-js';
@@ -39,19 +40,36 @@ export const autoImport = functions.https.onRequest(async (request, response) =>
         return;
     }
 
-    const encPend:string = request.body["pendingTransactions"];
-    const encPost:string = request.body["postedTransactions"];
-    const encBalances:string = request.body['balances'];
+    const history = new ImportHistory(admin.firestore());
+    await history.save();
+    try {
+        const result = await importTransactions(request.body, history);
+        await history.finish();
+        response.send(result);
+    } catch (error) {
+        await history.finish(true);
+        throw error;
+    }
+});
+
+async function importTransactions(body: Record<string, string>, history: ImportHistory) {
+    const run = history.run;
+    const encPend:string = body["pendingTransactions"];
+    const encPost:string = body["postedTransactions"];
+    const encBalances:string = body['balances'];
 
     const pendIn = JSON.parse(decrypt(encPend));
     const postIn = JSON.parse(decrypt(encPost));
     const balancesIn = JSON.parse(decrypt(encBalances));
 
+    run.pendingReceived = Object.keys(pendIn).length;
+    run.postedReceived = Object.keys(postIn).length;
+    history.stage = 'Preparing transactions';
     //Get Latest date
     let currDate:moment.Moment;
-    currDate = moment();
+    currDate = moment(run.startedAt);
     const monthPK:string = currDate.format(MMYY_FORMAT.display.noSlash); 
-    const previousMonthPK:string = currDate.add(-1, "month").format(MMYY_FORMAT.display.noSlash); 
+    const previousMonthPK:string = currDate.clone().add(-1, "month").format(MMYY_FORMAT.display.noSlash);
     const transactionCollection = admin.firestore().collection(`monthsPK/${monthPK}/transactions`);
     const categoryCollection = admin.firestore().collection(`monthsPK/${monthPK}/categories`);
     const previousMonthTransactionCollection = admin.firestore().collection(`monthsPK/${previousMonthPK}/transactions`);
@@ -75,7 +93,7 @@ export const autoImport = functions.https.onRequest(async (request, response) =>
 
     // This means there are no posted transactions in the current month,
     // so we use the last day of the previous month
-    if (latestDate === null) latestDate = moment().add(-1, "month").endOf('month').format("MM/DD/YYYY");
+    if (latestDate === null) latestDate = currDate.clone().add(-1, "month").endOf('month').format("MM/DD/YYYY");
 
     let retVal:String = `latestDate: ${latestDate}\n`;
     retVal += `currDate: ${currDate.format('MM/DD/YYYY')}\n`
@@ -83,58 +101,80 @@ export const autoImport = functions.https.onRequest(async (request, response) =>
     retVal += `previousMonthLatestDate: ${previousMonthLatestDate}\n`;
     retVal += `previousMonthPK: ${previousMonthPK}\n`;
 
-    // Delete all pending transactions for curr and previous months
-    retVal = await deletePendingTransactions(transactionCollection, retVal);
-    retVal = await deletePendingTransactions(previousMonthTransactionCollection, retVal);
+    const current = postTrans.filter(t => moment(t.date, "MM/DD/YYYY").isAfter(moment(latestDate, "MM/DD/YYYY")));
+    const previous = postTrans.filter(t => moment(t.date, "MM/DD/YYYY").isAfter(moment(previousMonthLatestDate, "MM/DD/YYYY"))
+        && moment(t.date, "MM/DD/YYYY").isBefore(currDate.clone().startOf('month')));
+    run.postedSkipped = postTrans.length - new Set([...current, ...previous]).size;
 
+    history.stage = 'Removing pending transactions';
+    // Delete all pending transactions for curr and previous months
+    retVal = await deletePendingTransactions(transactionCollection, retVal, history, monthPK);
+    retVal = await deletePendingTransactions(previousMonthTransactionCollection, retVal, history, previousMonthPK);
+
+    history.stage = 'Saving transactions and balances';
     const affectedMonths = new Set<string>();
     async function addTransaction(t: ReturnType<typeof ConvertScrapeToTransaction>, month: string, collection: FirebaseFirestore.CollectionReference) {
         try {
             await collection.add(t);
+            history.added(month, t);
             retVal += `Add ${t.status}: ${JSON.stringify(t)} to ${month}\n`;
             if (t.status === ITransactionStatus.posted && /amazon|amzn/i.test(t.description)) {
                 affectedMonths.add(month);
             }
         } catch (error) {
+            history.issue(`Could not add ${t.status} transactions for ${month}.`);
             retVal += error.toString();
         }
     }
 
     await Promise.all([
         ...pendTrans.map(t => addTransaction(t, monthPK, transactionCollection)),
-        ...postTrans
-            .filter(t => moment(t.date, "MM/DD/YYYY").isAfter(moment(latestDate, "MM/DD/YYYY")))
-            .map(t => addTransaction(t, monthPK, transactionCollection)),
-        ...postTrans
-            .filter(t => moment(t.date, "MM/DD/YYYY").isAfter(moment(previousMonthLatestDate, "MM/DD/YYYY"))
-                && moment(t.date, "MM/DD/YYYY").isBefore(moment().startOf('month')))
-            .map(t => addTransaction(t, previousMonthPK, previousMonthTransactionCollection)),
-        additionalDataCollection.doc('balances').set(balancesIn).catch(error => {
+        ...current.map(t => addTransaction(t, monthPK, transactionCollection)),
+        ...previous.map(t => addTransaction(t, previousMonthPK, previousMonthTransactionCollection)),
+        additionalDataCollection.doc('balances').set(balancesIn).then(() => {
+            run.balances = 'Updated';
+        }).catch(error => {
+            run.balances = 'Failed';
+            history.issue('Could not update balances.');
             retVal += error.toString();
         }),
     ]);
 
+    run.amazon = 'Not needed';
     if (affectedMonths.size) {
         try {
             const linked = await matchPostedAmazon(admin.firestore(), Array.from(affectedMonths));
+            run.amazon = 'Completed';
+            run.linked = linked;
             retVal += `Amazon payments linked: ${linked}\n`;
         } catch (error) {
+            run.amazon = 'Failed';
+            history.issue('Amazon matching failed. Retry Sync Amazon.');
             console.error('Amazon matching failed after bank import', error);
             retVal += 'Amazon matching failed. Retry Sync Amazon.\n';
         }
     }
 
-    response.send(retVal);
-});
+    return retVal;
+}
 
 
-async function deletePendingTransactions(transactionCollection: FirebaseFirestore.CollectionReference, retVal: String) {
+async function deletePendingTransactions(transactionCollection: FirebaseFirestore.CollectionReference, retVal: String, history: ImportHistory, month: string) {
     let ret = retVal;
     const pending = await transactionCollection.where("status", "==", "Pending").get();
+    let failure: Error;
     await Promise.all(pending.docs.map(async doc => {
-        await doc.ref.delete();
+        try {
+            await doc.ref.delete();
+        } catch (error) {
+            failure = error;
+            return;
+        }
+        history.run.pendingRemoved++;
+        history.touch(month);
         ret += `Deleted doc ${doc.ref.id}\n`;
     }));
+    if (failure) throw failure;
     ret += 'Delete complete\n';
     return ret;
 }

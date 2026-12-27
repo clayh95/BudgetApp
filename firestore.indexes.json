@@ -1,3 +1,7 @@
 {
-  "indexes": []
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "autoImportHistory", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "autoImportHistory", "fieldPath": "transactions", "indexes": [] }
+  ]
 }

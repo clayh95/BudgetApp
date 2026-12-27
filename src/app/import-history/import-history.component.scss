@@ -1,0 +1,140 @@
+@use '../shared/editable-table';
+
+:host {
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  display: block;
+  height: 100%;
+}
+main {
+  @include editable-table.page;
+}
+mat-card {
+  overflow: auto;
+  overflow-anchor: none;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+mat-paginator {
+  margin-left: auto;
+  background: transparent;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 480px;
+  flex-wrap: wrap;
+}
+.filters mat-form-field:first-child {
+  flex: 1;
+  min-width: 220px;
+}
+.filters mat-form-field:last-child {
+  width: 170px;
+}
+table {
+  @include editable-table.rows;
+  width: 100%;
+  min-width: 720px;
+}
+td,
+th {
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+tr.active {
+  background: rgba(59, 141, 95, 0.07);
+}
+.empty {
+  padding: 28px;
+  text-align: center;
+  white-space: normal;
+}
+.badge {
+  display: inline-block;
+  border-radius: 16px;
+  font-size: 12px;
+  padding: 3px 10px;
+  font-weight: 500;
+  background: #e6efff;
+  color: #265588;
+}
+[data-status='Success'] {
+  background: #def3e6;
+  color: #17623b;
+}
+[data-status='Warning'],
+.issue {
+  background: #fff1d2;
+  color: #784900;
+}
+[data-status='Failed'] {
+  background: #fce3e1;
+  color: #992a28;
+}
+.issue {
+  padding: 10px;
+  border-radius: 6px;
+}
+h2,
+h3 {
+  font-size: 16px;
+  margin: 0;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  margin: 20px 0 26px;
+}
+dt,
+small {
+  color: #54635b;
+}
+dd {
+  margin: 0;
+  text-align: right;
+}
+.entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e5ebe7;
+  overflow-wrap: anywhere;
+}
+small {
+  display: block;
+  margin-top: 4px;
+}
+strong {
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .filters {
+    gap: 6px;
+  }
+  .filters mat-form-field:first-child,
+  .filters mat-form-field:last-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  td,
+  th {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 600px) {
+  dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  dd {
+    text-align: left;
+    margin-bottom: 6px;
+  }
+}

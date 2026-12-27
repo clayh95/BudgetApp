@@ -15,6 +15,7 @@
       <!-- <a mat-list-item routerLink="/reports"><button mat-icon-button matTooltip="Reports" [matTooltipPosition]="'right'"><mat-icon>show_chart</mat-icon></button></a> -->
       <a mat-list-item routerLink="/summary" routerLinkActive="active"><button mat-icon-button [disableRipple]="true" matTooltip="Summary" [matTooltipPosition]="'right'"><mat-icon>view_agenda</mat-icon></button></a>
       <a mat-list-item routerLink="/amazon" routerLinkActive="active"><button mat-icon-button [disableRipple]="true" matTooltip="Amazon purchases" aria-label="Amazon purchases" [matTooltipPosition]="'right'"><mat-icon>shopping_bag</mat-icon></button></a>
+      <a mat-list-item routerLink="/import-history" routerLinkActive="active"><button mat-icon-button [disableRipple]="true" matTooltip="Import History" aria-label="Import History" [matTooltipPosition]="'right'"><mat-icon>history</mat-icon></button></a>
       <hr />
       <button 
         mat-icon-button 
@@ -46,7 +47,7 @@
         <mat-icon aria-label="Side nav toggle icon">menu</mat-icon>
       </button>
       <h1 class="page-title">{{ pageTitle$ | async }}</h1>
-      <app-month-year-picker></app-month-year-picker>
+      <app-month-year-picker *ngIf="(pageTitle$ | async) !== 'Import History'"></app-month-year-picker>
       <div class="save-status">
         <span class="save-description tablet">{{this.service.getSaveStatusDescription()}}</span>
         <mat-icon *ngIf="this.service.getSaveState() == 'done'">cloud_done</mat-icon>
