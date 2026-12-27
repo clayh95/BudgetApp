@@ -223,3 +223,23 @@ test('manifest limits access to Amazon and requires no cookie, debugger or remot
   ]);
   assert.equal(manifest.web_accessible_resources, undefined);
 });
+
+test('combined and separate masked methods yield identical charges and refunds', () => {
+  for (const details of [{}, { status: 'Refunded', amount: '+$14.99' }]) {
+    const { dom, api, doc } = context(row(details) + row({ ...details, method: 'Visa •••• 0001', lastFour: null }));
+    const [separate, combined] = api.parsePayments(doc).payments;
+    assert.deepEqual(combined, separate);
+    assert.equal(combined.instrumentKind, 'card');
+    assert.equal(combined.instrumentName, 'Visa');
+    assert.equal(combined.lastFour, '0001');
+    dom.window.close();
+  }
+});
+
+test('unrecognized methods stay unknown and conflicting digits stop extraction', () => {
+  const { dom, api, doc } = context(row({ method: 'Unspecified', lastFour: null }));
+  assert.equal(api.parsePayments(doc).payments[0].instrumentKind, 'unknown');
+  doc.body.innerHTML = row({ method: 'Visa •••• 0002' });
+  assert.throws(() => api.parsePayments(doc), /masked payment method/);
+  dom.window.close();
+});
