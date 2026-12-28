@@ -1,20 +1,192 @@
-<div class="reportCards">
-
-    <mat-card class="chart-container" style="width:83%">
-      <mat-card-title>
-        <span>Expenses</span>
-        <button mat-icon-button color="primary" *ngIf="totalBudgeted == income" matTooltip="Carry Balances to Next Month" [matTooltipPosition]="'below'" (click)="carryAmounts()"><mat-icon>fast_forward</mat-icon></button>
-      </mat-card-title>
-      <mat-card-content>
-            <canvas id="canvasExpenses">{{ ExpensesChart }}</canvas>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="chart-container" style="width:10%">
-      <mat-card-title>Income</mat-card-title>
-      <mat-card-content>
-            <canvas id="canvasIncome">{{ IncomeChart }}</canvas>
-      </mat-card-content>
-    </mat-card>
-
+@let model = report();
+@let range = months();
+<div class="controls">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Time range</mat-label>
+    <mat-select [value]="count()" (selectionChange)="count.set($event.value)">
+      @for (size of [3, 6, 12]; track size) {
+        <mat-option [value]="size">Last {{ size }} months</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <div class="picker">
+    <button mat-icon-button aria-label="Previous month" (click)="changeMonth(-1)">
+      <mat-icon>arrow_left</mat-icon>
+    </button>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Through</mat-label>
+      <input matInput readonly [matDatepicker]="dp" [value]="endDate()" (click)="dp.open()" />
+      <mat-datepicker-toggle matSuffix [for]="dp"></mat-datepicker-toggle>
+      <mat-datepicker
+        #dp
+        startView="year"
+        (monthSelected)="end.set($event.format('YYYY-MM')); dp.close()"
+        panelClass="example-month-picker"
+      ></mat-datepicker>
+    </mat-form-field>
+    <button mat-icon-button aria-label="Next month" (click)="changeMonth(1)"><mat-icon>arrow_right</mat-icon></button>
+  </div>
 </div>
+@if (!range.length) {
+  <p>Choose a valid end month.</p>
+} @else if (loading()) {
+  <p role="status">Loading spending…</p>
+} @else if (failed()) {
+  <p role="alert">Couldn’t load spending for this range. <button (click)="retry()">Retry</button></p>
+} @else if (!model.rows.length) {
+  <p>No spending data for this range.</p>
+} @else {
+  <section>
+    <mat-button-toggle-group
+      class="overlays"
+      multiple
+      aria-label="Chart totals"
+      [value]="overlays()"
+      (change)="overlays.set($event.value)"
+    >
+      <mat-button-toggle value="total">Total spending</mat-button-toggle>
+      <mat-button-toggle value="income">Income</mat-button-toggle>
+      <mat-button-toggle
+        value="net"
+        [matTooltip]="model.picked.length ? 'Income minus selected spending' : 'Income minus total spending'"
+        >Net</mat-button-toggle
+      >
+    </mat-button-toggle-group>
+    <span class="period">{{ range[0].label }} – {{ range[range.length - 1].label }}</span>
+    @if (model.picked.length > 1) {
+      <mat-button-toggle-group
+        class="modes"
+        aria-label="Category display"
+        [value]="separate() ? 'separate' : 'combined'"
+        (change)="separate.set($event.value === 'separate')"
+      >
+        <mat-button-toggle value="separate">Separate</mat-button-toggle>
+        <mat-button-toggle value="combined">Combined</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
+  </section>
+  <div class="chart">
+    @if (series().length) {
+      <canvas #plot role="img" aria-label="Monthly trends"></canvas>
+    } @else {
+      <p role="status">Turn on a chart total or select a category below.</p>
+    }
+  </div>
+  <div class="legend">
+    @for (item of series(); track $index) {
+      @if (combined() || $index >= model.picked.length) {
+        <span
+          ><i [style.background]="item.color"></i>{{ item.row.name }} <b>{{ item.row.total / 100 | currency }}</b></span
+        >
+      }
+    }
+    @for (row of model.picked; track row.key; let index = $index) {
+      <span class="legend-item">
+        @if (!combined()) {
+          <i [style.background]="lines()[index].borderColor"></i>
+        }
+        {{ row.name }} <b>{{ row.total / 100 | currency }}</b>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Remove ' + row.name"
+          [matTooltip]="'Remove ' + row.name"
+          (click)="toggle(row.key)"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </span>
+    }
+  </div>
+  <section class="filters">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Search categories</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input
+        matInput
+        type="search"
+        [value]="search()"
+        (input)="search.set($any($event.target).value); card.scrollTop = 0"
+      />
+    </mat-form-field>
+    <span>{{ model.picked.length ? model.picked.length + ' selected' : 'Select rows to compare categories' }}</span>
+  </section>
+  <mat-card class="scroll">
+    <div class="viewport" #card>
+      <table mat-table [dataSource]="filtered()" [trackBy]="trackCategory" aria-label="Monthly amounts by category">
+        <ng-container matColumnDef="category" sticky>
+          <th mat-header-cell *matHeaderCellDef>Category</th>
+          <td mat-cell *matCellDef="let row">
+            @let included = selected().has(row.key);
+            @let only = included && model.picked.length === 1;
+            <div class="category-actions">
+              <button
+                mat-icon-button
+                type="button"
+                class="include"
+                [attr.aria-label]="'Include ' + row.name"
+                [attr.aria-pressed]="included"
+                [matTooltip]="included ? 'Remove from selection' : 'Add to selection'"
+                (click)="$event.stopPropagation(); toggle(row.key)"
+              >
+                <mat-icon>{{ included ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+              </button>
+              <span>{{ row.name }}</span>
+              <button
+                mat-icon-button
+                type="button"
+                class="only"
+                [attr.aria-label]="'Show only ' + row.name"
+                [attr.aria-pressed]="only"
+                matTooltip="Show only this category"
+                (click)="$event.stopPropagation(); selectOnly(row.key)"
+              >
+                <mat-icon>filter_center_focus</mat-icon>
+              </button>
+            </div>
+          </td>
+          <td mat-footer-cell *matFooterCellDef>{{ model.selection.name }}</td>
+        </ng-container>
+        @for (month of range; track month.key; let i = $index) {
+          <ng-container [matColumnDef]="month.key">
+            <th mat-header-cell *matHeaderCellDef [title]="month.label">
+              {{ month.label.slice(0, 3) }}{{ month.label === today ? '*' : '' }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              {{ row.amounts[i] === null ? '—' : (row.amounts[i] / 100 | currency) }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef>
+              {{ model.selection.amounts[i] === null ? '—' : (model.selection.amounts[i] / 100 | currency) }}
+            </td>
+          </ng-container>
+        }
+        @for (key of ['average', 'total']; track key) {
+          <ng-container [matColumnDef]="key">
+            <th mat-header-cell *matHeaderCellDef>{{ key === 'average' ? 'Avg.' : 'Total' }}</th>
+            <td mat-cell *matCellDef="let row">{{ row[key] === null ? '—' : (row[key] / 100 | currency) }}</td>
+            <td mat-footer-cell *matFooterCellDef>
+              {{ model.selection[key] === null ? '—' : (model.selection[key] / 100 | currency) }}
+            </td>
+          </ng-container>
+        }
+        <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: columns()"
+          [class.on]="selected().has(row.key)"
+          (click)="toggle(row.key)"
+        ></tr>
+        @if (model.picked.length) {
+          <tr mat-footer-row *matFooterRowDef="columns(); sticky: true"></tr>
+        }
+        <tr *matNoDataRow>
+          <td class="empty" [attr.colspan]="columns().length" role="status">No matching categories.</td>
+        </tr>
+      </table>
+    </div>
+  </mat-card>
+  <p>Monthly averages use completed months with data. A dash means no data. * Month to date.</p>
+  @if (model.unmatched) {
+    <p role="status">Excluded {{ model.unmatched }} posted transactions with unmatched category names.</p>
+  }
+}

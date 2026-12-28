@@ -1,4 +1,13 @@
-import { Component, ViewChild, ElementRef, HostListener, Input, Output, EventEmitter, TemplateRef } from '@angular/core';
+import {
+  Component,
+  ViewChild,
+  ElementRef,
+  HostListener,
+  Input,
+  Output,
+  EventEmitter,
+  TemplateRef,
+} from '@angular/core';
 import { DbService } from '../core/db.service';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatChipInputEvent } from '@angular/material/chips';
@@ -9,6 +18,7 @@ import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component'
 import { AmountSignComponent } from '../shared/amount-sign.component';
 import { SharedModule } from '../shared/shared.module';
 import { parseMoney } from '../core/utilities';
+import moment from 'moment';
 
 interface ICategoryModalData extends ICategory {
   watched?: boolean;
@@ -18,7 +28,9 @@ interface ICategoryModalData extends ICategory {
   selector: 'app-category-modal',
   standalone: true,
   imports: [SharedModule, AmountSignComponent],
-  providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } }],
+  providers: [
+    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } },
+  ],
   templateUrl: './category-modal.component.html',
   styleUrls: ['./category-modal.component.scss'],
 })
@@ -48,10 +60,23 @@ export class CategoryModalComponent {
   @Output() dismiss = new EventEmitter<void>();
   saving = false;
   error = '';
+
+  history: { categoryKey: string; name: string; month: string }[] = [];
+
+  historyBefore = '';
+
+  historyOpen = false;
+
+  historyBusy = false;
+
+  historyError = false;
+
+  linkedKey = '';
+
   private baseline = '';
   private sourceMonth = '';
   private signature() {
-    return JSON.stringify([this.data, this.budgetedDisplay, this.watched]);
+    return JSON.stringify([this.data, this.budgetedDisplay, this.watched, this.linkedKey]);
   }
   get dirty() {
     return this.signature() !== this.baseline;
@@ -67,8 +92,46 @@ export class CategoryModalComponent {
         ? this.data.watched
         : this.getCurrentWatchedKeys().includes(this.normalizeCategoryKey(this.data.name || ''));
     this.sourceMonth = this.CATsvc.getMonthPKValue?.() || '';
+    this.history = [];
+    this.historyOpen = this.historyBusy = this.historyError = false;
+    this.linkedKey = '';
+    this.historyBefore = moment(this.sourceMonth, 'MMYYYY', true).isAfter(moment('012023', 'MMYYYY'), 'month')
+      ? this.sourceMonth
+      : '';
     this.baseline = this.signature();
   }
+
+  async loadHistory() {
+    if (!this.historyBefore || this.historyBusy || this.data.id !== undefined) return;
+    const draft = this.data;
+    this.historyOpen = this.historyBusy = true;
+    this.historyError = false;
+    try {
+      const page = await this.CATsvc.readCategoryHistory(this.historyBefore);
+      if (this.data !== draft) return;
+      const used = new Set([...this.CATsvc.categories.value, ...this.history].map((c) => c.categoryKey));
+      for (const item of page.items) {
+        if (!item.categoryKey || used.has(item.categoryKey) || this.normalizeCategoryKey(item.name) === 'income')
+          continue;
+        used.add(item.categoryKey);
+        this.history.push(item);
+      }
+      this.history.sort((a, b) => a.name.localeCompare(b.name));
+      this.historyBefore = page.next;
+    } catch {
+      if (this.data === draft) this.historyError = true;
+    } finally {
+      if (this.data === draft) this.historyBusy = false;
+    }
+  }
+
+  chooseHistory(key: string) {
+    const previous = this.history.find((item) => item.categoryKey === this.linkedKey);
+    const item = this.history.find((option) => option.categoryKey === key);
+    if (item && (!this.data.name.trim() || this.data.name === previous?.name)) this.data.name = item.name;
+    this.linkedKey = key;
+  }
+
   private finish() {
     this.baseline = this.signature();
     this.saved.emit();
@@ -102,11 +165,27 @@ export class CategoryModalComponent {
   }
 
   async add() {
+    if (this.historyBusy) return;
+    if (this.linkedKey && this.CATsvc.categories.value.some((c) => c.categoryKey === this.linkedKey)) {
+      this.error = 'This category is already linked in this month.';
+      return;
+    }
+    if (
+      this.linkedKey &&
+      (!this.data.name.trim() ||
+        this.normalizeCategoryKey(this.data.name) === 'income' ||
+        this.CATsvc.categories.value.some(
+          (c) => this.normalizeCategoryKey(c.name) === this.normalizeCategoryKey(this.data.name),
+        ))
+    ) {
+      this.error = 'Choose a unique expense category name for this month.';
+      return;
+    }
     return this.persist(async () => {
       const { name, notes = '', keywords = [], budgeted, emoji = '' } = this.data;
       this.requireSaved(
         await this.CATsvc.addDocument(
-          { name, notes, keywords, budgeted, emoji },
+          { name, notes, keywords, budgeted, emoji, ...(this.linkedKey ? { categoryKey: this.linkedKey } : {}) },
           collectionType.categories,
           this.sourceMonth,
         ),

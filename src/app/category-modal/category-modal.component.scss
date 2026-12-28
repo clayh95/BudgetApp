@@ -56,3 +56,11 @@ button.emoji-button {
   justify-self: start;
   margin-top: -8px;
 }
+
+.history {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  color: #52695a;
+  font-size: 13px;
+}

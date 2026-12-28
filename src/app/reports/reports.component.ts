@@ -1,242 +1,215 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Chart } from 'chart.js'
-import { DbService, tAction } from '../core/db.service';
-import { combineLatest, Subscription } from 'rxjs';
-import { ICategory, ITransaction } from '../core/dataTypes';
-import {default as _rollupMoment, Moment} from 'moment';
-const moment = _rollupMoment
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { provideMomentDateAdapter } from '@angular/material-moment-adapter';
+import { MMYY_FORMAT } from '../month-year-picker/month-year-picker.component';
 import { SharedModule } from '../shared/shared.module';
-
-
-export enum colors {
-  GRAY = "#C5B7BA",
-  LIGHTBLUE = "#99b7e8",
-  RED = "#E31437",
-  GREEN = "#43C158",
-  BLACK = "#000000",
-  MAROON = "#800000",
-  YELLOW = "#FFFF00",
-  OLIVE = "#808000",
-  LIME = "#00FF00",
-  AQUA = "#00FFFF",
-  TEAL = "#008080",
-  BLUE = "#0000FF",
-  NAVY = "#000080",
-  FUCHSIA = "#FF00FF",
-  PURPLE = "#800080",
-  PALEVIOLETRED = "#DB7093",
-  SLATEBLUE = "#473C8B",
-  MIDNIGHTBLUE = "#191970",
-  LIGHTSKYBLUE1 = "#B0E2FF",
-  LIGHTSKYBLUE2 = "#A4D3EE"
-}
+import { toSignal } from '@angular/core/rxjs-interop';
+import { combineLatest, map } from 'rxjs';
+import moment from 'moment';
+import Chart from 'chart.js';
+import { DbService } from '../core/db.service';
+import { monthSpend, reportMonths, reportRows, Spend } from './trends-model';
 
 @Component({
   selector: 'app-reports',
   standalone: true,
   imports: [SharedModule],
+  providers: [provideMomentDateAdapter(MMYY_FORMAT, { strict: true })],
   templateUrl: './reports.component.html',
-  styleUrls: ['./reports.component.scss']
+  styleUrls: ['./reports.component.scss'],
 })
-export class ReportsComponent implements OnInit, OnDestroy {
+export class ReportsComponent {
+  private db = inject(DbService);
 
-  constructor(private service: DbService) { }
+  private selectedMonth = this.db.getMonthPKValue();
 
-  catsTrans:Subscription;
+  private live = toSignal(
+    combineLatest([this.db.categories, this.db.transactions]).pipe(
+      map(([categories, transactions]) => monthSpend(categories, transactions)),
+    ),
+  );
 
-  ExpensesChart: Chart;
-  IncomeChart: Chart;
-  ExpensesConfig: Chart.ChartConfiguration = {};
-  IncomeConfig: Chart.ChartConfiguration = {};
-  reportCats: ICategory[];
-  incomeData: any;
-  chartType:string = 'bar';
-  ExpensesConfigOptions = {
-    scales: {
-        xAxes: [{
-          ticks: {
-            beginAtZero: true
+  private cache = new Map<string, Promise<Spend>>();
+
+  private history = signal(new Map<string, Spend>());
+
+  private canvas = viewChild<ElementRef<HTMLCanvasElement>>('plot');
+
+  readonly today = moment().format('MMM YYYY');
+
+  readonly end = signal(moment(this.selectedMonth, 'MMYYYY').format('YYYY-MM'));
+
+  readonly endDate = computed(() => moment(this.end(), 'YYYY-MM', true));
+
+  changeMonth(offset: number) {
+    this.end.set(this.endDate().clone().add(offset, 'month').format('YYYY-MM'));
+  }
+
+  readonly count = signal(12);
+
+  readonly search = signal('');
+
+  readonly filtered = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    return this.report().rows.filter((row) => row.name.toLowerCase().includes(term));
+  });
+
+  readonly columns = computed(() => ['category', ...this.months().map((m) => m.key), 'average', 'total']);
+
+  readonly months = computed(() => reportMonths(this.end(), this.count()));
+
+  readonly selected = signal(new Set<string>());
+
+  readonly separate = signal(true);
+
+  readonly loading = signal(true);
+
+  readonly failed = signal(false);
+
+  readonly report = computed(() =>
+    reportRows(
+      this.months(),
+      this.months().map((m) => (m.key === this.selectedMonth ? this.live() : this.history().get(m.key))),
+      this.selected(),
+    ),
+  );
+
+  readonly overlays = signal<string[]>(['total']);
+
+  readonly combined = computed(() => !this.separate() && this.report().picked.length > 1);
+
+  readonly series = computed(() => {
+    const { total, income, net, picked, selection } = this.report();
+    const colors = ['#c16a16', '#8056ae', '#168596', '#b9446c'];
+    const categories = (this.combined() ? [selection] : picked).map((row, i) => ({
+      row,
+      color: colors[i] ?? 'hsl(' + ((i * 137.5) % 360) + ',60%,40%)',
+    }));
+    const general = [
+      { row: total, color: '#218352' },
+      { row: income, color: '#3969c6' },
+      { row: net, color: '#656375' },
+    ].filter((item) => this.overlays().includes(item.row.key));
+    return [...categories, ...general];
+  });
+
+  readonly lines = computed(() =>
+    this.series().map(({ row, color }) => ({
+      label: row.name,
+      data: row.amounts.map((v) => (v === null ? null : v / 100)),
+      borderColor: color,
+      backgroundColor: 'rgba(33,131,82,.07)',
+      pointBackgroundColor: 'white',
+      pointRadius: 3,
+      borderWidth: 2.5,
+      lineTension: 0,
+      fill: this.series().length === 1,
+    })),
+  );
+
+  private attempt = signal(0);
+
+  constructor() {
+    effect((onCleanup) => {
+      this.attempt();
+      const months = this.months();
+      let cancelled = false;
+      onCleanup(() => (cancelled = true));
+      this.loading.set(true);
+      this.failed.set(false);
+      const keys = months.map((m) => m.key).filter((key) => key !== this.selectedMonth);
+      Promise.all(keys.map((key) => this.read(key)))
+        .then((values) => {
+          if (cancelled) return;
+          this.history.set(new Map(keys.map((key, i) => [key, values[i]])));
+          this.selected.set(new Set(this.report().picked.map((row) => row.key)));
+          this.loading.set(false);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            this.failed.set(true);
+            this.loading.set(false);
           }
-        }],
-        yAxes: [{
-            ticks: {
-                beginAtZero:true
-            }
-        }]
-    },
-    responsive: true,
-    maintainAspectRatio: false
-  }
-  
-  IncomeConfigOptions = {
-    scales: {
-        xAxes: [{
-          ticks: {
-            beginAtZero: true,
-          }
-        }],
-        yAxes: [{
-            ticks: {
-              beginAtZero:true,
-              stepSize:500
-            }
-        }]
-    },
-    responsive: true,
-    maintainAspectRatio: false
-  }
-
-  income:number;
-  spent:number;
-  totalBudgeted:number;
-
-  ngOnInit() {
-    
-    //Initialize Charts
-    // if (this.ExpensesChart) {this.ExpensesChart.destroy()}
-    // this.ExpensesConfig.type = this.chartType;
-    // this.ExpensesConfig.options = this.ExpensesConfigOptions
-    // this.ExpensesChart = new Chart('canvasExpenses', this.ExpensesConfig)
-    // this.ExpensesChart.canvas.parentElement.style.height = '700px'
-
-    // if (this.IncomeChart) {this.IncomeChart.destroy()}
-    // this.IncomeConfig.type = this.chartType;
-    // this.IncomeConfig.options = this.IncomeConfigOptions
-    // if (!this.IncomeChart) {this.IncomeChart = new Chart('canvasIncome', this.IncomeConfig)}
-    // this.IncomeChart.canvas.parentElement.style.height = '700px'
-    // this.IncomeChart.data.labels = ["Income"]
-
-    // this.catsTrans = combineLatest(this.service.categories, this.service.transactions).subscribe(([cats, trans]) => {
-
-    //       this.ExpensesChart.data.labels = []
-    //       this.ExpensesChart.data.datasets = []
-
-    //       this.income = 0;
-    //       this.spent = 0
-
-    //       this.reportCats = new Array(...cats)
-    //       this.reportCats.map(c => c.spent = 0)
-    //       this.reportCats.push({id:'', name:'Uncategorized',budgeted:0, spent:0, keywords:[]})
-
-    //       trans.map(t => {
-    //         if (t.category == '') {t.category = 'Uncategorized'}
-    //         if (this.reportCats.find(x => x.name == t.category)) {
-    //           //Reverse the sign. That way negative charges are added to the total spent, and positive are subtracted
-    //           //This accounts for returns, etc. within a category that you might not classify as income
-    //           let tmp:number = this.reportCats.find(x => x.name == t.category).spent;
-    //           tmp += (-1 * +t.amount);
-    //           this.reportCats.find(x => x.name == t.category).spent = +tmp.toFixed(2);
-    //         } else {
-    //           console.log(`${t.category} not found`)
-    //         }
-
-    //         if (t.category.toUpperCase() == 'INCOME') {
-    //           let tmp:number = this.income;
-    //           tmp += +t.amount;
-    //           this.income = +tmp.toFixed(2);
-    //         }
-
-    //       });
-          
-    //       //Pull out the income category
-    //       this.incomeData = this.reportCats.find(x => x.name.toUpperCase() == 'INCOME');
-    //       this.reportCats.splice(this.reportCats.indexOf(this.incomeData), 1)
-
-    //       this.spent = this.reportCats.map(c => c.spent).reduce((pv, v) => +pv + +v, 0); //Everything remaining is SPENT
-    //       this.spent = +this.spent.toFixed(2)
-
-    //       let tmp: number = this.reportCats.map(c => c.budgeted).reduce((pv, v) => +pv + +v, 0);
-    //       this.totalBudgeted = +tmp.toFixed(2);
-
-    //       this.ExpensesChart.data.labels = this.reportCats.map(x => [x.name, (x.budgeted-x.spent).toFixed(2)])
-    //       this.ExpensesChart.data.datasets.push({
-    //         label:'Budgeted', 
-    //         data:this.reportCats.map(x => x.budgeted),
-    //         backgroundColor: colors.LIGHTBLUE
-    //       })
-    //       this.ExpensesChart.data.datasets.push({
-    //         label:'Spent', 
-    //         data:this.reportCats.map(x => x.spent),
-    //         backgroundColor: this.reportCats.map(x => this.getBarColor(x.spent, x.budgeted))
-    //       })
-    //       this.ExpensesChart.config.options.tooltips.callbacks =  {
-    //         afterBody: function(data) {
-    //           let text = [];
-    //           data.map(d => {
-    //             trans.filter(t => t.category == d.xLabel[0]).map(t => {
-    //               text.push(t.amount + ' ' + t.description)
-    //             })
-    //           })
-    //           return text;
-    //         }
-    //       }
-
-    //       this.ExpensesChart.update()
-          
-    //       this.IncomeChart.data.datasets = []
-    //       if (this.incomeData) {
-    //         this.IncomeChart.data.datasets.push({label: 'Expected', data:[this.incomeData.budgeted], backgroundColor: colors.GRAY})
-    //       }
-    //       this.IncomeChart.data.datasets.push({label: 'Total Budgeted', data:[this.totalBudgeted],  backgroundColor: colors.LIGHTBLUE})
-    //       this.IncomeChart.data.datasets.push({label: 'Actual', data:[this.income],  backgroundColor: this.getBarColor(this.totalBudgeted, this.income)})
-    //       this.IncomeChart.data.datasets.push({label: 'Spent', data:[this.spent],  backgroundColor: this.getBarColor(this.spent, this.income)})
-    //       this.IncomeChart.config.options.tooltips.callbacks =  {
-    //         afterBody: function(data) {
-    //           let text = [];
-    //           data.map(d => {
-    //             if (d.datasetIndex == 1) {
-    //               cats.map(c => {
-    //                 text.push(c.budgeted + ' ' + c.name)
-    //               })
-    //             }
-    //             else if (d.datasetIndex == 2) {
-    //               trans.filter(t => t.category.toUpperCase() == 'INCOME').map(t => {
-    //                 text.push(t.amount + ' ' + t.description)
-    //               })
-    //             }
-    //           })
-    //           return text;
-    //         }
-    //       }
-
-    //       this.IncomeChart.update()
-    //   }
-    // )
+        });
+    });
+    effect((onCleanup) => {
+      const canvas = this.canvas();
+      if (!canvas || this.loading() || this.failed()) return;
+      const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+      const chart = new Chart(canvas.nativeElement, {
+        type: 'line',
+        data: { labels: this.months().map((m) => m.label), datasets: this.lines() },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 0 },
+          legend: { display: false },
+          tooltips: {
+            mode: 'index',
+            intersect: false,
+            callbacks: {
+              label: (item, data) =>
+                data.datasets[item.datasetIndex].label + ' ' + currency.format(Number(item.yLabel)),
+            },
+          },
+          scales: {
+            xAxes: [
+              {
+                gridLines: { display: false },
+                ticks: { maxRotation: 0, callback: (value) => String(value).slice(0, 3) },
+              },
+            ],
+            yAxes: [
+              {
+                ticks: {
+                  beginAtZero: true,
+                  maxTicksLimit: 6,
+                  callback: (value) => '$' + Number(value).toLocaleString('en-US'),
+                },
+              },
+            ],
+          },
+        },
+      });
+      onCleanup(() => chart.destroy());
+    });
   }
 
-  getBarColor(spent, budgeted) {
-    // if (spent <= budgeted) {
-    //   return colors.GREEN
-    // } else {
-    //   return colors.RED
-    // }
+  private read(key: string) {
+    if (!this.cache.has(key)) {
+      this.cache.set(
+        key,
+        this.db
+          .readReportMonth(key)
+          .then((d) => monthSpend(d.categories, d.transactions))
+          .catch((error) => {
+            this.cache.delete(key);
+            throw error;
+          }),
+      );
+    }
+    return this.cache.get(key);
   }
 
-  carryAmounts() {
-    // if (confirm("Are you sure?")) {
-    //   let tmp:number = 0
-    //   this.reportCats.filter(c => (c.budgeted - c.spent) != 0).map(c => {
-    //     let m = this.service.monthYear.getValue();
-    //     let d = new Date(`${m.split('/')[0]}/01/${m.split('/')[1]}`)
-    //     let dPlus = new Date(d.getFullYear(), d.getMonth() + 1, 1)
-    //     let t = <ITransaction>{
-    //         description: `${c.name} Starting Balance`, 
-    //         amount: (c.budgeted-c.spent).toFixed(2), 
-    //         category: c.name, 
-    //         date: moment(dPlus).format('MM/DD/YYYY'),
-    //         notes: "",
-    //         status: ""
-    //       }
-    //     tmp += +t.amount;
-    //     this.service.AddOrUpdateTransaction(t, tAction.add);
-    //   })
-    // }
+  retry() {
+    this.attempt.update((n) => n + 1);
   }
 
-  ngOnDestroy() {
-    // this.ExpensesChart.destroy;
-    // this.IncomeChart.destroy;
-    // this.catsTrans.unsubscribe();
+  readonly trackCategory = (_: number, row: { key: string }) => row.key;
+
+  selectOnly(key: string) {
+    this.selected.set(new Set([key]));
+    this.separate.set(true);
   }
 
+  clearSelection() {
+    this.selected.set(new Set());
+  }
+
+  toggle(key: string) {
+    const next = new Set(this.selected());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    if (next.size < 2) this.separate.set(true);
+    this.selected.set(next);
+  }
 }

@@ -1,17 +1,199 @@
-.reportCards {
-    display:inline-flex;
-    width:100%;
+@use '@angular/material' as mat;
+@use '../shared/editable-table';
+:host {
+  display: block;
+  margin: 10px;
+  background: white;
+  padding: 16px;
+  color: #22332c;
+  box-shadow: 0 1px 3px #152f2114;
+}
+.controls,
+section,
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+section {
+  margin: 16px 0 8px;
+}
+.chart p {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.legend b {
+  margin-left: 4px;
+  font-weight: 500;
+}
+.overlays {
+  flex-wrap: wrap;
 }
 
-.chart-container {
-    margin:10px;
-    mat-card-title {
-        button {
-            float:right;
-        }
+.modes {
+  margin-left: auto;
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: #2f754e,
+      selected-state-text-color: white,
+    )
+  );
+}
+.chart {
+  height: clamp(200px, 32vh, 300px);
+  position: relative;
+}
+.legend {
+  justify-content: center;
+  gap: 16px;
+  padding: 8px;
+}
+i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.controls > mat-form-field {
+  width: 160px;
+}
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.picker mat-form-field {
+  width: 140px;
+}
+.picker input {
+  cursor: pointer;
+}
+.filters {
+  margin: 18px 0 12px;
+}
+.filters mat-form-field {
+  width: min(100%, 340px);
+}
+.viewport {
+  overflow: auto;
+  max-height: 55vh;
+  overflow-anchor: none;
+}
+table {
+  @include editable-table.rows;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  td,
+  th {
+    padding-inline: 12px;
+    text-align: right;
+    white-space: nowrap;
+    min-width: 100px;
+  }
+  .mat-column-category {
+    min-width: clamp(190px, 48vw, 290px);
+    width: clamp(190px, 48vw, 290px);
+    max-width: clamp(190px, 48vw, 290px);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    background: white;
+    box-shadow: 1px 0 #dce4df;
+  }
+  tr[mat-row].on,
+  tr[mat-row].on td {
+    background: #e4f3ea;
+  }
+  tr[mat-row]:hover td {
+    background: #f1f8f4;
+  }
+  tr[mat-row].on:hover td {
+    background: #d9edde;
+  }
+  th.mat-mdc-header-cell,
+  td.mat-mdc-footer-cell {
+    background: #f3f6f4;
+    font-weight: 500;
+  }
+  td.empty {
+    text-align: left;
+    padding: 18px;
+  }
+}
+.category-actions,
+.legend-item {
+  display: flex;
+  align-items: center;
+  button {
+    @include mat.icon-button-overrides(
+      (
+        state-layer-size: 30px,
+        icon-size: 18px,
+        touch-target-display: none,
+      )
+    );
+    flex: none;
+    color: #52695a;
+    &[aria-pressed='true'] {
+      color: #237448;
     }
+  }
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+  }
+  @media (pointer: coarse) {
+    button {
+      @include mat.icon-button-overrides(
+        (
+          state-layer-size: 38px,
+        )
+      );
+    }
+  }
 }
-
-.material-icons {
-    font-size: 36px
+.category-actions {
+  margin-left: -6px;
+}
+.category-actions span {
+  flex: 1;
+  margin-inline: 5px;
+  min-width: 0;
+}
+.legend-item {
+  background: #f1f6f3;
+  padding-left: 10px;
+  border-radius: 18px;
+  gap: 3px;
+}
+.legend-item button:hover {
+  color: #172c20;
+}
+p,
+.period {
+  color: #54685d;
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  :host {
+    margin: 6px;
+    padding: 10px;
+  }
+  .modes {
+    margin-left: 0;
+  }
+  .picker button {
+    display: none;
+  }
+  .controls > mat-form-field {
+    width: 145px;
+  }
+  .picker mat-form-field {
+    width: 130px;
+  }
 }

@@ -4,7 +4,6 @@ import { Routes } from '@angular/router';
 import { CsvImportComponent } from './csv-import/csv-import.component';
 import { TransactionTableComponent } from './transaction-table/transaction-table.component';
 import { EditCategoriesComponent } from './edit-categories/edit-categories.component';
-import { ReportsComponent } from './reports/reports.component';
 import { SummaryComponent } from './summary/summary.component';
 
 import { AmazonComponent } from './amazon/amazon.component';
@@ -35,7 +34,11 @@ export const routes: Routes = [
     component: EditCategoriesComponent,
     canDeactivate: [() => inject(EditorDrawerService).requestClose()],
   },
-  { path: 'reports', title: 'Reports', component: ReportsComponent },
+  {
+    path: 'reports',
+    title: 'Trends',
+    loadComponent: () => import('./reports/reports.component').then(m => m.ReportsComponent),
+  },
   {
     path: 'summary',
     title: 'Summary',
