@@ -1,4 +1,4 @@
-import { enableProdMode, importProvidersFrom } from '@angular/core';
+import { importProvidersFrom, isDevMode } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -14,11 +14,6 @@ import { ServiceWorkerModule } from '@angular/service-worker';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app-routing.module';
 import { environment } from './environments/environment';
-
-
-if (environment.production) {
-  enableProdMode();
-}
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -42,7 +37,11 @@ bootstrapApplication(AppComponent, {
       return firestore;
     }),
     importProvidersFrom(
-      ServiceWorkerModule.register('ngsw-worker.js', { enabled: environment.production, registrationStrategy: 'registerImmediately' })
+      ServiceWorkerModule.register('ngsw-worker.js', {
+        // Local development can use live Firebase without building a service worker.
+        enabled: !isDevMode(),
+        registrationStrategy: 'registerImmediately'
+      })
     )
   ]
 }).catch(err => console.error(err));

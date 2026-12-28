@@ -78,6 +78,31 @@ $overlay-shadow: 0 4px 16px rgba(21, 47, 33, 0.14);
     }
   }
 
+  .account-menu.mat-mdc-menu-panel {
+    @include mat.menu-overrides((
+      divider-color: $border,
+      item-spacing: 8px,
+      item-leading-spacing: 12px,
+      item-trailing-spacing: 12px,
+      item-with-icon-leading-spacing: 12px,
+      item-with-icon-trailing-spacing: 12px,
+      item-label-text-tracking: normal,
+    ));
+
+    .mat-mdc-menu-content {
+      padding-block: 4px;
+    }
+
+    .mat-mdc-menu-item {
+      min-height: var(--mat-table-row-item-container-height, 36px);
+    }
+
+    .balance .mat-mdc-menu-item-text {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
   mat-card.mat-mdc-card {
     border: 1px solid $border;
   }

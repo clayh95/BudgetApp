@@ -11,7 +11,7 @@ describe('AppUpdateService', () => {
   const latestVersion = { hash: 'new', appData: { version: '9.9.9' } };
   const ready: VersionEvent = { type: 'VERSION_READY', currentVersion: { hash: 'old' }, latestVersion };
 
-  function setup() {
+  function setup(isEnabled = true) {
     const versionUpdates = new Subject<VersionEvent>();
     const unrecoverable = new Subject<void>();
     const checkForUpdate = vi.fn().mockResolvedValue(false);
@@ -20,7 +20,7 @@ describe('AppUpdateService', () => {
     const open = vi.fn(() => ({ onAction: () => action, dismiss }));
     TestBed.configureTestingModule({
       providers: [
-        { provide: SwUpdate, useValue: { isEnabled: true, versionUpdates, unrecoverable, checkForUpdate } },
+        { provide: SwUpdate, useValue: { isEnabled, versionUpdates, unrecoverable, checkForUpdate } },
         { provide: MatSnackBar, useValue: { open } },
       ],
     });
@@ -32,6 +32,15 @@ describe('AppUpdateService', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('stays idle when the development build disables the worker', async () => {
+    const { service, checkForUpdate } = setup(false);
+    window.dispatchEvent(new Event('online'));
+    await service.check(true);
+    expect(service.enabled).toBe(false);
+    expect(service.checking()).toBe(false);
+    expect(checkForUpdate).not.toHaveBeenCalled();
   });
 
   it('loads a ready update on an untouched launch', () => {
