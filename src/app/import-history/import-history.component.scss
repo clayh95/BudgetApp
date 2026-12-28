@@ -54,6 +54,24 @@ tr.active {
   text-align: center;
   white-space: normal;
 }
+.transaction-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+
+  mat-icon {
+    width: 1em;
+    height: 1em;
+    font-size: 1.25em;
+  }
+  .posted {
+    color: green;
+  }
+  .pending {
+    color: orange;
+  }
+}
 .badge {
   display: inline-block;
   border-radius: 16px;
