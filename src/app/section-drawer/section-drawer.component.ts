@@ -1,4 +1,5 @@
-import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import { Component, effect, ElementRef, EventEmitter, inject, input, Input, Output, ViewChild } from '@angular/core';
+import { OPEN_DRAWERS } from './open-drawers';
 import { MatDrawer } from '@angular/material/sidenav';
 import { SharedModule } from '../shared/shared.module';
 
@@ -9,7 +10,7 @@ import { SharedModule } from '../shared/shared.module';
   imports: [SharedModule],
   template: ` <mat-drawer-container
     class="section-container"
-    [class.is-active]="opened"
+    [class.is-active]="opened()"
     [hasBackdrop]="true"
     (backdropClick)="closeRequested.emit()"
   >
@@ -18,13 +19,13 @@ import { SharedModule } from '../shared/shared.module';
       position="end"
       mode="over"
       autoFocus="first-heading"
-      [opened]="opened"
+      [opened]="opened()"
       [disableClose]="true"
       [style.--drawer-accent]="accent"
       [class.full-width]="fullWidth"
       [attr.aria-label]="heading"
       role="dialog"
-      [attr.aria-modal]="opened ? true : null"
+      [attr.aria-modal]="opened() ? true : null"
       (closed)="closed.emit()"
         (keydown.escape)="$event.stopPropagation(); closeRequested.emit()"
     >
@@ -141,7 +142,17 @@ import { SharedModule } from '../shared/shared.module';
   ],
 })
 export class SectionDrawerComponent {
-  @Input() opened = false;
+  readonly opened = input(false);
+
+  constructor() {
+    const count = inject(OPEN_DRAWERS);
+    effect((onCleanup) => {
+      if (!this.opened()) return;
+      count.update(value => value + 1);
+      onCleanup(() => count.update(value => value - 1));
+    });
+  }
+
   @Input() fullWidth = false;
   @ViewChild('body') body?: ElementRef<HTMLElement>;
   @Input() set label(value: string) {

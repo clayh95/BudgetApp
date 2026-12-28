@@ -1,5 +1,6 @@
 import { parseMoney } from '../core/utilities';
-import { Component, OnInit } from '@angular/core';
+import { AppUpdateService } from '../core/app-update.service';
+import { Component, inject, OnInit } from '@angular/core';
 import { AuthService } from '../core/auth.service';
 import { DomSanitizer } from '@angular/platform-browser';
 import { DbService } from '../core/db.service';
@@ -27,6 +28,8 @@ export class UserLoginComponent implements OnInit {
   balances;
   nonZeroBalance: boolean = false;
   appVersion = packageJson.version;
+
+  readonly updates = inject(AppUpdateService);
 
   ngOnInit() {
     this.authService.user.subscribe(async (u) => {

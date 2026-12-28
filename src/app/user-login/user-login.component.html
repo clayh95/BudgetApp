@@ -40,4 +40,15 @@
   <button mat-menu-item disabled>
     <span>Version v{{ appVersion }}</span>
   </button>
+  @if (updates.enabled) {
+    <button mat-menu-item disabled>Last checked {{ (updates.lastChecked() | date: 'short') || 'Never' }}</button>
+    @if (updates.pending()) {
+      <button mat-menu-item disabled>{{ updates.pending() }}</button>
+    } @else {
+      <button mat-menu-item [disabled]="updates.checking()" (click)="updates.check(true)">
+        <mat-icon>system_update_alt</mat-icon>
+        {{ updates.checking() ? 'Checking…' : 'Check for updates' }}
+      </button>
+    }
+  }
 </mat-menu>
