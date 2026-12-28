@@ -11,7 +11,7 @@
         aria-label="Automatic bank imports"
       >
         <ng-container matColumnDef="startedAt">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Date &amp; time</th>
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Date<span class="desktop-detail"> &amp; time</span></th>
           <td mat-cell *matCellDef="let row">
             <button class="row-edit" type="button">{{ row.startedAt | date: 'MMM d, y, h:mm a' }}</button>
           </td>
@@ -23,21 +23,22 @@
           </td>
         </ng-container>
         <ng-container matColumnDef="postedAdded">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Posted added</th>
-          <td mat-cell *matCellDef="let row">{{ row.postedAdded }}</td>
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Posted<span class="desktop-detail"> added</span></th>
+          <td mat-cell *matCellDef="let row"><span class="mobile-label">Posted added</span>{{ row.postedAdded }}</td>
         </ng-container>
         <ng-container matColumnDef="pendingAdded">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Pending added</th>
-          <td mat-cell *matCellDef="let row">{{ row.pendingAdded }}</td>
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Pending<span class="desktop-detail"> added</span></th>
+          <td mat-cell *matCellDef="let row"><span class="mobile-label">Pending added</span>{{ row.pendingAdded }}</td>
         </ng-container>
         <ng-container matColumnDef="linked">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Amazon</th>
-          <td mat-cell *matCellDef="let row">{{ amazon(row) }}</td>
+          <td mat-cell *matCellDef="let row"><span class="mobile-label">Amazon</span>{{ amazon(row) }}</td>
         </ng-container>
         <ng-container matColumnDef="duration">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Duration</th>
           <td mat-cell *matCellDef="let row">
-            {{ row.duration < 0 ? '—' : (row.duration / 1000 | number: '1.1-1') + ' s' }}
+            <span class="mobile-label">Duration</span
+            >{{ row.duration < 0 ? '—' : (row.duration / 1000 | number: '1.1-1') + ' s' }}
           </td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>

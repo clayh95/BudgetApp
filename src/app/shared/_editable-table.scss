@@ -71,3 +71,65 @@
     }
   }
 }
+
+// Material creates the table sections outside the component template.
+@mixin stacked-table {
+  table,
+  :host ::ng-deep table > :is(thead, tbody, tfoot) {
+    display: block;
+    min-width: 0;
+  }
+}
+
+// Keep the Material sort headers usable above stacked records.
+@mixin mobile-list {
+  mat-card-content {
+    padding-inline: 10px;
+  }
+
+  @include stacked-table;
+
+  tr[mat-header-row],
+  tr[mat-row] {
+    display: grid;
+    height: auto;
+    align-items: center;
+    border-bottom: 1px solid #dce4df;
+  }
+
+  tr[mat-header-row] th {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0;
+    border: none;
+    white-space: normal;
+  }
+
+  tr[mat-row] {
+    gap: 4px 8px;
+    padding-block: 12px;
+  }
+
+  tr[mat-row] td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  mat-paginator {
+    max-width: 100%;
+  }
+
+  :host ::ng-deep mat-paginator {
+    .mat-mdc-paginator-page-size {
+      display: none;
+    }
+
+    .mat-mdc-paginator-range-label {
+      margin-inline: 4px;
+    }
+  }
+}

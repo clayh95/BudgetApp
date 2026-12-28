@@ -4,10 +4,9 @@
     <mat-datepicker-toggle matSuffix [for]="dp_copy"></mat-datepicker-toggle>
     <mat-datepicker #dp_copy
                     startView="year"
-                    (yearSelected)="chosenYearHandler($event)"
                     (monthSelected)="chosenMonthHandler($event, dp_copy)"
                     panelClass="example-month-picker">
     </mat-datepicker>
   </mat-form-field>
-  <button mat-raised-button color="primary" (click)="copyCategories()">Copy</button>
+  <button mat-raised-button color="primary" [disabled]="copying || dp_copyForm.invalid || !dp_copyForm.value" (click)="copyCategories()">Copy</button>
 </div>

@@ -4,7 +4,7 @@
       mat-icon-button
       aria-label="Save category"
       matTooltip="Save category"
-      [disabled]="saving"
+      [disabled]="saving || historyBusy"
       *ngIf="data.id === undefined"
       (click)="add()"
     >
@@ -43,6 +43,36 @@
       <input matInput placeholder="Name" [(ngModel)]="data.name" />
     </mat-form-field>
   </div>
+  @if (data.id === undefined && (historyBefore || historyOpen)) {
+    <div class="history">
+      @if (history.length) {
+        <mat-form-field>
+          <mat-label>Historical category</mat-label>
+          <mat-select [value]="linkedKey" (selectionChange)="chooseHistory($event.value)">
+            <mat-option value="">Create a new category</mat-option>
+            @for (item of history; track item.categoryKey) {
+              <mat-option [value]="item.categoryKey">{{ item.name }} · {{ item.month }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (historyBusy) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading past categories"></mat-progress-bar>
+      } @else {
+        @if (historyError) {
+          <span role="alert">Couldn’t load past categories.</span>
+        } @else if (historyOpen && !history.length) {
+          <span role="status">No available categories in the months checked.</span>
+        }
+        @if (historyBefore) {
+          <button mat-button type="button" (click)="loadHistory()">
+            <mat-icon>{{ historyOpen ? 'history' : 'link' }}</mat-icon>
+            {{ historyError ? 'Retry' : historyOpen ? 'Load older categories' : 'Link to a historical category' }}
+          </button>
+        }
+      }
+    </div>
+  }
   <mat-form-field>
     <mat-label>Category notes</mat-label>
     <input matInput placeholder="Notes" [(ngModel)]="data.notes" />

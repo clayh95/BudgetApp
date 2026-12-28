@@ -10,6 +10,17 @@ describe('CategoryModalComponent', () => {
 
   beforeEach(waitForAsync(() => {
     const dbStub = {
+      categories: new BehaviorSubject([{ categoryKey: 'used', name: 'Home' }]),
+      getMonthPKValue: () => '012026',
+      readCategoryHistory: vi.fn().mockResolvedValue({
+        items: [
+          { categoryKey: 'a', name: 'Fuel', month: 'Dec 2025' },
+          { categoryKey: 'a', name: 'Gas', month: 'Nov 2025' },
+          { categoryKey: 'used', name: 'Housing', month: 'Nov 2025' },
+          { categoryKey: 'income', name: 'Income', month: 'Nov 2025' },
+        ],
+        next: '012025',
+      }),
       addDocument: vi.fn(),
       updateDocument: vi.fn(),
       deleteDocument: vi.fn(),
@@ -47,6 +58,36 @@ describe('CategoryModalComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('never requests history when opening or saving a normal new category', async () => {
+    const db = TestBed.inject(DbService);
+    component.initialData = { ...component.data, id: undefined };
+    fixture.detectChanges();
+    await component.add();
+    expect(db.readCategoryHistory).not.toHaveBeenCalled();
+    expect(vi.mocked(db.addDocument).mock.calls[0][0]).not.toHaveProperty('categoryKey');
+  });
+
+  it('only loads on click and saves a chosen historical key under a new name', async () => {
+    const db = TestBed.inject(DbService);
+    component.initialData = { ...component.data, id: undefined, name: '' };
+    fixture.detectChanges();
+    expect(db.readCategoryHistory).not.toHaveBeenCalled();
+    fixture.nativeElement.querySelector('.history button').click();
+    await fixture.whenStable();
+    expect(db.readCategoryHistory).toHaveBeenCalledWith('012026');
+    expect(component.history.map((c) => c.name)).toEqual(['Fuel']);
+    component.chooseHistory('a');
+    expect(component.data.name).toBe('Fuel');
+    component.data.name = 'Car fuel';
+    await component.add();
+    expect(db.addDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryKey: 'a', name: 'Car fuel' }),
+      'categories',
+      '012026',
+    );
+    expect(db.readCategoryHistory).toHaveBeenCalledTimes(1);
   });
 
   it('commits budgeted values with proper signed display', () => {

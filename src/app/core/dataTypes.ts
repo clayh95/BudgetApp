@@ -11,6 +11,8 @@ export interface IUser {
 
 export interface ICategory {
   id: string;
+  /** Shared by monthly copies. Older categories may only have a name. */
+  categoryKey?: string;
   name: string;
   keywords: Array<string>;
   budgeted: number;

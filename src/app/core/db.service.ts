@@ -187,17 +187,27 @@ export class DbService {
     });
   }
 
-  copyCagetories(copyToPK) {
-    let numCopied = 0;
-    getDocs(this.categoriesCollection).then((snapshot) => {
-      console.log(`Copy Categories - read ${snapshot.docs.length} docs`);
-      const newCatsCollection = collection(doc(this.monthsCollection, copyToPK), 'categories');
-      snapshot.docs.forEach((docSnap) => {
-        const newCatRef = doc(newCatsCollection);
-        setDoc(newCatRef, docSnap.data());
-        numCopied++;
-      });
-    });
+  async copyCategories(targetMonth: string) {
+    const sourceMonth = this.getMonthPKValue();
+    if (targetMonth === sourceMonth) throw new Error('Choose a different month.');
+    const target = this.collection(this.getCollectionPath(collectionType.categories, targetMonth));
+    const [source, destination] = await Promise.all([getDocs(this.categoriesCollection), getDocs(target)]);
+    const names = new Set(destination.docs.map(d => d.data()['name'].trim().toLowerCase()));
+    const keys = new Set(destination.docs.map(d => d.data()['categoryKey']).filter(Boolean));
+    const batch = writeBatch(this.firestore);
+    for (const item of source.docs) {
+      const data = item.data();
+      const name = data['name'].trim().toLowerCase();
+      // Legacy sources retain a stable identity on repeated copies without changing historical documents.
+      const categoryKey = data['categoryKey'] || 'legacy:' + item.ref.path;
+      if (names.has(name) || keys.has(categoryKey)) {
+        throw new Error('Duplicate category: ' + data['name'] + '. No categories were copied.');
+      }
+      names.add(name);
+      keys.add(categoryKey);
+      batch.set(doc(target), { ...data, categoryKey });
+    }
+    await batch.commit();
   }
 
   async updateDocument(id: string, collection: collectionType, data: DocumentData, monthPK?: string) {
@@ -238,6 +248,7 @@ export class DbService {
     data = { ...data };
     delete data['id']; // No id should be present on a true add (we could have one from an undo or redo but that will be handled properly)
     delete data['changeAction']; // shouldn't ever need changeAction in document data
+    if (collection === collectionType.categories) data['categoryKey'] ??= crypto.randomUUID();
     this.normalizeMoneyFields(collection, data);
     const documentAction: IDocumentAction = {
       id: documentId || '',
@@ -497,6 +508,40 @@ export class DbService {
     } else {
       return collection;
     }
+  }
+
+  // Only called by the explicit history action in the new-category drawer.
+  async readCategoryHistory(before: string) {
+    const cursor = moment(before, 'MMYYYY', true);
+    const start = moment('012023', 'MMYYYY', true);
+    if (!cursor.isValid()) throw new Error('Invalid category month');
+    const months: string[] = [];
+    while (months.length < 12 && cursor.isAfter(start, 'month')) {
+      months.push(cursor.subtract(1, 'month').format('MMYYYY'));
+    }
+    const pages = await Promise.all(months.map(async month => {
+      const snapshot = await getDocs(this.collection(this.getCollectionPath(collectionType.categories, month)));
+      return snapshot.docs.map(item => {
+        const { categoryKey, name } = item.data() as ICategory;
+        return { categoryKey, name, month: moment(month, 'MMYYYY').format('MMM YYYY') };
+      });
+    }));
+    return { items: pages.flat(), next: cursor.isAfter(start, 'month') ? cursor.format('MMYYYY') : '' };
+  }
+
+  async readReportMonth(monthPK: string) {
+    const read = (type: collectionType) => getDocs(this.collection(this.getCollectionPath(type, monthPK)));
+    const [categories, transactions] = await Promise.all([
+      read(collectionType.categories),
+      read(collectionType.transactions),
+    ]);
+    return {
+      categories: categories.docs.map(d => ({ ...d.data(), id: d.id }) as ICategory),
+      transactions: transactions.docs.map(d => {
+        const data = d.data();
+        return { ...data, id: d.id, amount: parseMoney(data['amount']) ?? 0 } as ITransaction;
+      }),
+    };
   }
 
   private normalizeMoneyFields(collection: collectionType, data: DocumentData) {
