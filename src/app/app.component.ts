@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { AppUpdateService } from './core/app-update.service';
+import { Component, inject } from '@angular/core';
 import { AuthService } from './core/auth.service';
 import { AppLoginPageComponent } from './app-login-page/app-login-page.component';
 import { MainNavComponent } from './main-nav/main-nav.component';
@@ -13,13 +14,9 @@ import { MatIconRegistry } from '@angular/material/icon';
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss']
 })
-export class AppComponent implements OnInit {
+export class AppComponent {
   constructor(service: DbService, public authService: AuthService, iconRegistry: MatIconRegistry) {
     iconRegistry.setDefaultFontSetClass('material-symbols-outlined');
+    inject(AppUpdateService);
   }
-
-  ngOnInit() {
-    
-  }
-
-  }
+}

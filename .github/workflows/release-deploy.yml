@@ -97,7 +97,9 @@ jobs:
         run: npm test
 
       - name: Build app
-        run: npm run build -- --configuration production
+        run: |
+          npm run build -- --configuration production
+          node scripts/stamp-app-version.cjs
 
       - name: Ensure Firebase token is set
         shell: bash
