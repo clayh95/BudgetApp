@@ -170,8 +170,35 @@ td.mat-column-linked {
   .actions {
     gap: 8px;
   }
-  td,
-  th {
-    padding-inline: 8px;
+  @include editable-table.mobile-list;
+
+  tr[mat-header-row],
+  tr[mat-row] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  tr[mat-header-row] th.mat-column-title,
+  tr[mat-header-row] th.mat-column-linked {
+    display: none;
+  }
+  td.mat-column-title,
+  td.mat-column-linked {
+    grid-column: 1 / -1;
+  }
+  td.mat-column-amount {
+    grid-area: 1 / 2;
+    font-weight: 500;
+  }
+  .mat-column-date,
+  .mat-column-amount {
+    width: auto;
+  }
+  td.mat-column-date,
+  td.mat-column-linked {
+    font-size: 13px;
+    color: #54635b;
+  }
+  .purchase-title {
+    font-weight: 500;
+    -webkit-line-clamp: 3;
   }
 }

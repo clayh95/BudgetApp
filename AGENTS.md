@@ -5,6 +5,7 @@
 ## UI
 
 - Always use Angular Material components. Reuse the shared compact theme and existing date picker and table patterns for consistent spacing, control sizes and row heights.
+- Give every new route a responsive mobile layout. Follow existing patterns such as Transactions for stacked rows, filters and pagination.
 - Inherit the density settings in `src/styles.sass` (`-4` by default, `-2` for coarse pointers or screens up to 700px wide).
 
 ## Firebase and data access

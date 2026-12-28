@@ -152,10 +152,10 @@
             <th mat-header-cell *matHeaderCellDef [title]="month.label">
               {{ month.label.slice(0, 3) }}{{ month.label === today ? '*' : '' }}
             </th>
-            <td mat-cell *matCellDef="let row">
+            <td [attr.data-label]="month.label + (month.label === today ? '*' : '')" mat-cell *matCellDef="let row">
               {{ row.amounts[i] === null ? '—' : (row.amounts[i] / 100 | currency) }}
             </td>
-            <td mat-footer-cell *matFooterCellDef>
+            <td [attr.data-label]="month.label + (month.label === today ? '*' : '')" mat-footer-cell *matFooterCellDef>
               {{ model.selection.amounts[i] === null ? '—' : (model.selection.amounts[i] / 100 | currency) }}
             </td>
           </ng-container>
@@ -163,8 +163,10 @@
         @for (key of ['average', 'total']; track key) {
           <ng-container [matColumnDef]="key">
             <th mat-header-cell *matHeaderCellDef>{{ key === 'average' ? 'Avg.' : 'Total' }}</th>
-            <td mat-cell *matCellDef="let row">{{ row[key] === null ? '—' : (row[key] / 100 | currency) }}</td>
-            <td mat-footer-cell *matFooterCellDef>
+            <td [attr.data-label]="key === 'average' ? 'Avg.' : 'Total'" mat-cell *matCellDef="let row">
+              {{ row[key] === null ? '—' : (row[key] / 100 | currency) }}
+            </td>
+            <td [attr.data-label]="key === 'average' ? 'Avg.' : 'Total'" mat-footer-cell *matFooterCellDef>
               {{ model.selection[key] === null ? '—' : (model.selection[key] / 100 | currency) }}
             </td>
           </ng-container>

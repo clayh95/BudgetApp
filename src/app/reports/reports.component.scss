@@ -196,4 +196,69 @@ p,
   .picker mat-form-field {
     width: 130px;
   }
+
+  @include editable-table.stacked-table;
+
+  .legend {
+    gap: 6px 12px;
+    overflow-wrap: anywhere;
+  }
+  .legend-item {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .legend b {
+    white-space: nowrap;
+  }
+  .viewport {
+    max-height: none;
+  }
+  table {
+    tr[mat-header-row] {
+      display: none;
+    }
+    tr[mat-row],
+    tr[mat-footer-row] {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      height: auto;
+      padding: 4px 8px 8px;
+      border-bottom: 1px solid #dce4df;
+    }
+    tr[mat-footer-row] {
+      background: #f3f6f4;
+    }
+    tr td {
+      position: static !important;
+      min-width: 0;
+      padding: 5px 2px;
+      border: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    td.mat-column-category {
+      grid-column: 1 / -1;
+      width: auto;
+      max-width: none;
+      min-width: 0;
+      box-shadow: none;
+      font-weight: 500;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: #54685d;
+      font-size: 12px;
+      font-weight: 400;
+    }
+    td.mat-column-average,
+    td.mat-column-total {
+      border-top: 1px solid #dce4df;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+    td.mat-column-total {
+      grid-column: span 2;
+    }
+  }
 }

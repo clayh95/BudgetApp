@@ -135,6 +135,13 @@ export class ReportsComponent {
       const canvas = this.canvas();
       if (!canvas || this.loading() || this.failed()) return;
       const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+      const compact = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        notation: 'compact',
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 0,
+      });
       const chart = new Chart(canvas.nativeElement, {
         type: 'line',
         data: { labels: this.months().map((m) => m.label), datasets: this.lines() },
@@ -155,7 +162,7 @@ export class ReportsComponent {
             xAxes: [
               {
                 gridLines: { display: false },
-                ticks: { maxRotation: 0, callback: (value) => String(value).slice(0, 3) },
+                ticks: { maxRotation: 0, autoSkipPadding: 8, callback: (value) => String(value).slice(0, 3) },
               },
             ],
             yAxes: [
@@ -163,7 +170,10 @@ export class ReportsComponent {
                 ticks: {
                   beginAtZero: true,
                   maxTicksLimit: 6,
-                  callback: (value) => '$' + Number(value).toLocaleString('en-US'),
+                  callback: (value) =>
+                    canvas.nativeElement.clientWidth <= 650
+                      ? compact.format(Number(value))
+                      : '$' + Number(value).toLocaleString('en-US'),
                 },
               },
             ],
