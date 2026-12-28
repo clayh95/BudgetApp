@@ -2,9 +2,29 @@
 
 - Keep this file light and limited to general repository guidance. Store feature context, requirements, decisions, progress, and implementation notes in `.scratch/<feature-slug>/`, never in `AGENTS.md`.
 
-## Data access
+## UI
 
-- Never load or subscribe to all transaction history on sign-in or app startup. Reuse the selected month’s data. Scope Firestore reads, listeners and writes to the months or individual records needed for the current action. Test date boundaries and avoid unbounded collection-group scans.
+- Always use Angular Material components. Reuse the shared compact theme and existing date picker and table patterns for consistent spacing, control sizes and row heights.
+- Inherit the density settings in `src/styles.sass` (`-4` by default, `-2` for coarse pointers or screens up to 700px wide).
+
+## Firebase and data access
+
+- Before changing the Firestore database, indexes or Cloud Functions, estimate the effect on monthly spend, explain the assumptions and get explicit user confirmation. Keep total Firebase spend at or below **$0.03 per month**.
+- Reuse data for the user’s selected month. By default, read and subscribe only to `monthsPK/{monthPK}/transactions` for that selection (`MMYYYY`). Access other months only when the action requires it. Limit reads, listeners and writes to the months or records needed.
+- Never load or subscribe to all transaction history on sign-in or startup. Avoid unbounded collection-group scans.
+
+## Verification
+
+- Always run `npm run lint` from the repository root. For Cloud Functions changes, also run `npm --prefix functions run lint`.
+- Run the relevant test suites only after major changes. Skip tests for small UI edits. Cover month and year boundaries when testing date-dependent behavior.
+  - Run `npm test` for the Angular app (Vitest) or `npm run test:coverage` for coverage.
+  - Run `npm run test:amazon-collector` for the Amazon Collector extension.
+  - Run `npm --prefix functions run build && node --test functions/test/*.test.cjs` for Cloud Functions.
+
+## Commits and deployment
+
+- Commit only when the user explicitly requests it.
+- Never deploy changes or trigger a deployment, including by pushing a `v*` tag.
 
 ## Feature planning and grilling sessions
 
