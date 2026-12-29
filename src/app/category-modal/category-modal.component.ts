@@ -36,29 +36,41 @@ interface ICategoryModalData extends ICategory {
 })
 export class CategoryModalComponent {
   @ViewChild('editorActions', { static: true }) actionsTemplate: TemplateRef<unknown>;
+
   //Store the original cat name so we can update the
   //name for transactions tied to this category if we change it
   origName: string = '';
 
   //CHIPS
   visible = true;
+
   selectable = true;
+
   removable = true;
+
   addOnBlur = true;
+
   readonly separatorKeysCodes: number[] = [ENTER, COMMA];
+
   @ViewChild('chipInput') chipInput: ElementRef;
 
   showPicker: boolean;
+
   data = { name: '', keywords: [], notes: '', budgeted: 0 } as ICategoryModalData;
+
   @Input() set initialData(value: ICategoryModalData) {
     if (value) {
       this.data = structuredClone(value);
       this.initialize();
     }
   }
+
   @Output() saved = new EventEmitter<void>();
+
   @Output() dismiss = new EventEmitter<void>();
+
   saving = false;
+
   error = '';
 
   history: { categoryKey: string; name: string; month: string }[] = [];
@@ -74,13 +86,17 @@ export class CategoryModalComponent {
   linkedKey = '';
 
   private baseline = '';
+
   private sourceMonth = '';
+
   private signature() {
     return JSON.stringify([this.data, this.budgetedDisplay, this.watched, this.linkedKey]);
   }
+
   get dirty() {
     return this.signature() !== this.baseline;
   }
+
   private initialize() {
     this.data = structuredClone(this.data);
     this.data.keywords ||= [];
@@ -136,6 +152,7 @@ export class CategoryModalComponent {
     this.baseline = this.signature();
     this.saved.emit();
   }
+
   private async persist(operation: () => Promise<void>) {
     if (this.saving) return;
     if (!this.commitBudgeted()) return;
@@ -150,11 +167,15 @@ export class CategoryModalComponent {
       this.saving = false;
     }
   }
+
   private requireSaved(result: boolean | void) {
     if (result === false) throw new Error('Save failed');
   }
+
   budgetedDisplay: string = '';
+
   budgetedNegative: boolean = false;
+
   watched = false;
 
   constructor(
@@ -236,7 +257,7 @@ export class CategoryModalComponent {
   }
 
   async updateRelatedTransactions(newName: string) {
-    if (this.origName == '') {
+    if (this.origName === '') {
       return;
     }
     const querySnap = await this.CATsvc.getQuerySnapshot(
@@ -274,7 +295,7 @@ export class CategoryModalComponent {
     this.showPicker = !this.showPicker;
   }
 
-  @HostListener('document:click', ['$event']) onDocumentClick(event) {
+  @HostListener('document:click') onDocumentClick() {
     this.showPicker = false;
   }
 

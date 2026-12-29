@@ -154,14 +154,21 @@ export class SectionDrawerComponent {
   }
 
   @Input() fullWidth = false;
+
   @ViewChild('body') body?: ElementRef<HTMLElement>;
+
   @Input() set label(value: string) {
     this.heading = value;
     if (this.body) this.body.nativeElement.scrollTop = 0;
   }
+
   heading = 'Details';
+
   @Input() accent = '#3b8d5f';
+
   @Output() closed = new EventEmitter<void>();
+
   @Output() closeRequested = new EventEmitter<void>();
+
   @ViewChild('drawer') drawer: MatDrawer;
 }

@@ -118,6 +118,7 @@ export class AmazonLinkDialogComponent {
   query = '';
 
   startDate: Moment | null = null;
+
   endDate: Moment | null = null;
 
   status = 'unlinked';

@@ -1,6 +1,6 @@
 import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
-import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
-import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { AfterViewInit, Component, ViewChild } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
 import { CategoryTableDataSource } from './category-table-datasource';
@@ -25,25 +25,35 @@ import { parseMoney } from '../core/utilities';
 })
 export class CategoryTableComponent implements AfterViewInit {
   @ViewChild(MatPaginator, {static: false}) paginator: MatPaginator;
+
   @ViewChild(MatSort, {static: false}) sort: MatSort;
+
   dataSource: CategoryTableDataSource;
 
   displayedColumns = ['id', 'emoji', 'category', 'budgeted', 'notes', 'keywords'];
+
   filter = new BehaviorSubject<string>("");
+
   searchValue: string = "";
 
   totalBudgeted: number;
+
   catsSub: Subscription;
 
   //CHIPS
   visible = true;
+
   selectable = true;
+
   removable = true;
+
   addOnBlur = true;
+
   readonly separatorKeysCodes: number[] = [ENTER, COMMA];
   //CHIPS
 
   BudgetChart: Chart;
+
   BudgetConfig: Chart.ChartConfiguration = {};
 
   constructor(public CATsvc: DbService, public dialog: MatDialog, public editors: EditorDrawerService) {}
@@ -57,7 +67,7 @@ export class CategoryTableComponent implements AfterViewInit {
     this.sort.active = "category";
 
     this.catsSub = this.CATsvc.categories.subscribe(cats => {
-      this.totalBudgeted = cats.filter(c => c.name.toLowerCase() != "income").map(c => c.budgeted).reduce((pv, v) => +pv + +v, 0);
+      this.totalBudgeted = cats.filter(c => c.name.toLowerCase() !== "income").map(c => c.budgeted).reduce((pv, v) => +pv + +v, 0);
     });
   }
 
@@ -66,7 +76,7 @@ export class CategoryTableComponent implements AfterViewInit {
   }
 
   addCategory() {
-    let c = <ICategory>{name: "", keywords: [], budgeted: 0}
+    const c = <ICategory>{name: "", keywords: [], budgeted: 0}
     this.editors.openCategory(c);
   }
 
@@ -75,17 +85,17 @@ export class CategoryTableComponent implements AfterViewInit {
   }
 
   async updateRelatedTransactions(oldName:string, newName:string) {
-    if (oldName == "") { return }
-    var querySnap = await this.CATsvc.getQuerySnapshot(collectionType.transactions, "category", "==", oldName);
+    if (oldName === "") { return }
+    const querySnap = await this.CATsvc.getQuerySnapshot(collectionType.transactions, "category", "==", oldName);
     querySnap.docs?.forEach(doc => {
       this.CATsvc.updateDocument(doc.id, collectionType.transactions, {category: newName});
     });
   }
 
   async updateValueOnChange(newValue: string, id: string, columnName: string) {
-    let t = <ICategory>this.CATsvc.categories.getValue().filter(t => t.id === id)[0];
+    const t = <ICategory>this.CATsvc.categories.getValue().filter(t => t.id === id)[0];
     if (newValue === t[columnName]) { return; }
-    let update = {};
+    const update = {};
     if (columnName.toLowerCase() === 'budgeted') {
       const parsed = parseMoney(newValue);
       if (parsed === null) {
@@ -97,7 +107,7 @@ export class CategoryTableComponent implements AfterViewInit {
     update[columnName] = newValue;
     }
     await this.CATsvc.updateDocument(id, collectionType.categories, update);
-    if (columnName.toLowerCase() == 'name') {
+    if (columnName.toLowerCase() === 'name') {
       // feels a bit hacky...
       this.updateRelatedTransactions(this.CATsvc.actionStack[0].previousData['name'], newValue);
     }
@@ -128,7 +138,7 @@ export class CategoryTableComponent implements AfterViewInit {
   }
 
   openCopyCategoryDialog() {
-    const dialogRef = this.dialog.open(CopyCategoriesComponent, {width: '400px'})
+    this.dialog.open(CopyCategoriesComponent, {width: '400px'})
   }
 
   applyFilter(filterValue: string) {
@@ -137,7 +147,7 @@ export class CategoryTableComponent implements AfterViewInit {
   }
 
   resetPageIndex() {
-    if (this.paginator.pageIndex != 0) this.paginator.pageIndex = 0;
+    if (this.paginator.pageIndex !== 0) this.paginator.pageIndex = 0;
   }
   
   getPercentage(budgeted:number):number {

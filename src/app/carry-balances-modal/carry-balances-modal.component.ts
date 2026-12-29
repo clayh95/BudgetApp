@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import {default as _rollupMoment, Moment} from 'moment';
 const moment = _rollupMoment
@@ -16,6 +16,7 @@ import { SharedModule } from '../shared/shared.module';
 export class CarryBalancesModalComponent {
 
   newMonthDate:Moment;
+
   data = inject<ITransaction[]>(MAT_DIALOG_DATA);
 
   constructor(public service: DbService, 

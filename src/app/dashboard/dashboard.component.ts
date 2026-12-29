@@ -356,23 +356,37 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly balanceAmount = parseMoney;
 
   @ViewChild('categoryDonutCanvas') private categoryDonutCanvas: ElementRef<HTMLCanvasElement>;
+
   @ViewChild('vendorDonutCanvas') private vendorDonutCanvas: ElementRef<HTMLCanvasElement>;
 
   private dataSub: Subscription;
+
   private categoryDonutChart: Chart;
+
   private vendorDonutChart: Chart;
+
   private chartsInitialized = false;
 
   viewModel: IDashboardViewModel = buildDashboardViewModel([], [], '', []);
+
   balances: Array<{ key: string; value: any }> = [];
+
   categorySearch = '';
+
   categorySortMode: CategorySortMode = 'spend';
+
   categoryOverBudgetOnly = false;
+
   categoryWatchedOnly = true;
+
   categoryViewMode: DashboardCardViewMode = 'grid';
+
   vendorSearch = '';
+
   vendorSortMode: VendorSortMode = 'spend';
+
   vendorWatchedOnly = true;
+
   vendorViewMode: DashboardCardViewMode = 'grid';
 
   constructor(
@@ -445,15 +459,15 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return (parseMoney(balance.value) ?? 0) > 0;
   }
 
-  trackByCategoryId(index: number, item: IOverBudgetCategory | ITopCategorySpend) {
+  trackByCategoryId(_index: number, item: IOverBudgetCategory | ITopCategorySpend) {
     return item.category.id;
   }
 
-  trackByWatchedResolved(index: number, item: IWatchedCategoryResolved) {
+  trackByWatchedResolved(_index: number, item: IWatchedCategoryResolved) {
     return item.category.id;
   }
 
-  trackByWatchedMissing(index: number, item: IWatchedCategoryMissing) {
+  trackByWatchedMissing(_index: number, item: IWatchedCategoryMissing) {
     return item.key;
   }
 
@@ -648,6 +662,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private categoryDonutChartUpdateFrame: number | null = null;
+
   private vendorDonutChartUpdateFrame: number | null = null;
 
   private scheduleCategoryDonutChartUpdate() {
@@ -882,7 +897,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.categoryDonutChart.data.labels = items.map(item => item.label);
     this.categoryDonutChart.data.datasets = [{
       data: items.map(item => item.value),
-      backgroundColor: items.map((item, index) => this.getChartColor(index))
+      backgroundColor: items.map((_item, index) => this.getChartColor(index))
     }];
     this.categoryDonutChart.update();
     this.categoryDonutChart.resize();
@@ -896,7 +911,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.vendorDonutChart.data.labels = items.map(item => item.label);
     this.vendorDonutChart.data.datasets = [{
       data: items.map(item => item.value),
-      backgroundColor: items.map((item, index) => this.getChartColor(index))
+      backgroundColor: items.map((_item, index) => this.getChartColor(index))
     }];
     this.vendorDonutChart.update();
     this.vendorDonutChart.resize();

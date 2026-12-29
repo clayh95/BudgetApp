@@ -68,8 +68,11 @@ export class AmazonService {
   private subscriptions: (() => void)[] = [];
 
   private historyVersion = 0;
+
   private pending = 0;
+
   private historyMonth = '';
+
   private watchedOrders = new Set<string>();
 
   private historyRequested = false;

@@ -178,7 +178,7 @@ export class AmazonPurchaseDetailsComponent {
       const order = this.amazon.order(orderId);
       if (!order) return [];
       const rows = Object.entries(summaryLabels)
-        .filter(([key]) => order.summary[key] != null)
+        .filter(([key]) => order.summary[key] !== null && order.summary[key] !== undefined)
         .map(([key, label]) => ({ label, amountMinorUnits: order.summary[key] }));
       rows.push(...(order.otherTotals ?? []));
       return rows.length ? [{ orderId, rows }] : [];

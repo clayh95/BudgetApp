@@ -1,13 +1,11 @@
 import { Injectable } from '@angular/core';
-import { collectionType, IUser } from './dataTypes';
+import { collectionType } from './dataTypes';
 import {Router} from '@angular/router';
 
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Auth, authState } from '@angular/fire/auth';
 import { GoogleAuthProvider, User, signInAnonymously, signInWithPopup, signOut } from 'firebase/auth';
 import { DbService } from './db.service';
-import { map } from 'rxjs/operators';
-import { T } from '@angular/cdk/keycodes';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -16,6 +14,7 @@ import { environment } from '../../environments/environment';
 export class AuthService {
 
   user: Observable<User | null>;
+
   loginState: BehaviorSubject<string>;
   
   constructor(private auth: Auth,
@@ -39,7 +38,7 @@ export class AuthService {
   }
 
   logOut() {
-    signOut(this.auth).then(x => {
+    signOut(this.auth).then(() => {
       this.dbService.signOut();
     });
   }
@@ -59,7 +58,7 @@ export class AuthService {
     }
     this.dbService.getQuerySnapshot(collectionType.users, 'uid', "==", user.uid)
       .then(querySnapshot => {
-        if (querySnapshot.docs.length == 0) {
+        if (querySnapshot.docs.length === 0) {
           this.loginState.next(`Sorry ${user.displayName}, you are not a valid user.`);
           this.logOut();
         }

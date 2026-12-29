@@ -4,23 +4,33 @@ import { ICategory, ITransaction } from '../core/dataTypes';
 @Injectable({ providedIn: 'root' })
 export class EditorDrawerService {
   private categoryState = signal<(ICategory & { watched?: boolean }) | null>(null);
+
   private transactionState = signal<ITransaction[] | null>(null);
+
   private purchaseState = signal<string | null>(null);
+
   readonly purchaseId = this.purchaseState.asReadonly();
+
   private openState = signal(false);
+
   requestClose: () => Promise<boolean> = async () => true;
+
   get category() {
     return this.categoryState();
   }
+
   set category(value: (ICategory & { watched?: boolean }) | null) {
     this.categoryState.set(value);
   }
+
   get transactions() {
     return this.transactionState();
   }
+
   set transactions(value: ITransaction[] | null) {
     this.transactionState.set(value);
   }
+
   get opened() {
     return this.openState();
   }

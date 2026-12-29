@@ -28,10 +28,15 @@ export interface IDashboardVendorMappingModalData {
 })
 export class DashboardVendorMappingModalComponent {
   data = inject<IDashboardVendorMappingModalData>(MAT_DIALOG_DATA);
+
   pattern = '';
+
   vendorName = '';
+
   logoUrl = '';
+
   watched = false;
+
   readonly regexErrorStateMatcher: ErrorStateMatcher = {
     isErrorState: (_control: FormControl | null, _form: FormGroupDirective | NgForm | null): boolean => this.showPatternError
   };

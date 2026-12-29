@@ -15,7 +15,7 @@ import { MatIconRegistry } from '@angular/material/icon';
   styleUrls: ['./app.component.scss']
 })
 export class AppComponent {
-  constructor(service: DbService, public authService: AuthService, iconRegistry: MatIconRegistry) {
+  constructor(_service: DbService, public authService: AuthService, iconRegistry: MatIconRegistry) {
     iconRegistry.setDefaultFontSetClass('material-symbols-outlined');
     inject(AppUpdateService);
   }

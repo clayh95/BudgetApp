@@ -1,12 +1,11 @@
 import { EditorDrawerComponent } from '../section-drawer/editor-drawer.component';
 import { Component, ViewChild } from '@angular/core';
-import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable } from 'rxjs';
 import { map, withLatestFrom, filter, startWith } from 'rxjs/operators';
 import { Router, NavigationEnd } from '@angular/router';
 import { MatSidenav } from '@angular/material/sidenav';
 import { DbService } from '../core/db.service';
-import { saveState } from '../core/dataTypes';
 import { SharedModule } from '../shared/shared.module';
 import { MonthYearPickerComponent } from '../month-year-picker/month-year-picker.component';
 import { UserLoginComponent } from '../user-login/user-login.component';
@@ -24,6 +23,7 @@ export class MainNavComponent {
 
   //can this be put into a service?
   isHandset$: Observable<boolean>;
+
   readonly pageTitle$: Observable<string | undefined>;
     
   constructor(private breakpointObserver: BreakpointObserver, router: Router, public service: DbService) {

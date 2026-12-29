@@ -114,18 +114,31 @@ export function parseTransactionRouteInitState(params: {
 })
 export class TransactionTableComponent implements AfterViewInit {
   @ViewChild(MatPaginator) paginator: MatPaginator;
+
   @ViewChild(MatSort, { static: false }) sort: MatSort;
+
   @ViewChild('searchInput', { static: false }) searchInput: ElementRef<HTMLInputElement>;
+
   dataSource: TransactionTableDataSource;
+
   displayedColumns = ['id', 'date', 'info', 'amount', 'description', 'notes', 'category'];
+
   filter = new BehaviorSubject<string>('');
+
   bShowPending = new BehaviorSubject<boolean>(false);
+
   bShowStartingBalances = new BehaviorSubject<boolean>(false);
+
   bOnlyUncategorized = new BehaviorSubject<boolean>(false);
+
   categoryFilter = new BehaviorSubject<string>('');
+
   vendorFilter = new BehaviorSubject<string>('');
+
   searchValue: string = '';
+
   searchFocused = false;
+
   searchPanelOpen = false;
 
   constructor(
@@ -134,6 +147,7 @@ export class TransactionTableComponent implements AfterViewInit {
     private route: ActivatedRoute,
     public editors: EditorDrawerService,
   ) {}
+
   ngAfterViewInit(): void {
     this.dataSource = new TransactionTableDataSource(
       this.paginator,
@@ -373,14 +387,14 @@ export class TransactionTableComponent implements AfterViewInit {
   }
 
   resetPageIndex() {
-    if (this.paginator.pageIndex != 0) this.paginator.pageIndex = 0;
+    if (this.paginator.pageIndex !== 0) this.paginator.pageIndex = 0;
   }
 
-  trackById(index, item) {
+  trackById(_index, item) {
     return item.id;
   }
 
-  trackBySearchSuggestion(index: number, suggestion: TransactionSearchSuggestion): string {
+  trackBySearchSuggestion(_index: number, suggestion: TransactionSearchSuggestion): string {
     if (suggestion.type === 'category') {
       return `category:${suggestion.category.id || suggestion.category.name}`;
     }
