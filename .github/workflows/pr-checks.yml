@@ -1,0 +1,59 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App and Amazon Collector
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Prepare dummy Firebase settings
+        run: |
+          cp src/environments/environment.dummy.ts src/environments/environment.ts
+          sed 's/production: false/production: true/' src/environments/environment.dummy.ts > src/environments/environment.prod.ts
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:amazon-collector
+      - run: npm run build -- --configuration production
+
+  functions:
+    name: Cloud Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm --prefix functions ci
+      - name: Prepare dummy Firebase and import settings
+        run: |
+          sed 's/production: false/production: true/' src/environments/environment.dummy.ts > src/environments/environment.prod.ts
+          mkdir -p functions/src/environments
+          echo "export const environment = { autoImport: { key: 'test' } };" > functions/src/environments/environments.prod.ts
+      - run: npm --prefix functions run lint
+      - run: npm --prefix functions run build
+      - run: node --test functions/test/*.test.cjs
