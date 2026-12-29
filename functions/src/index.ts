@@ -1,22 +1,15 @@
 import { ImportHistory } from './import-history';
-import * as functions from 'firebase-functions';
+import * as functions from 'firebase-functions/v1';
 import * as admin from 'firebase-admin';
 import * as CryptoJS from 'crypto-js';
 import { ITransactionStatus } from '../../src/app/core/transaction';
-import { formatCurrency, getLocaleId } from '@angular/common';
 import { matchPostedAmazon } from './amazon-matching';
 import moment = require('moment');
 import { environment } from './environments/environments.prod';
 import * as appEnviroment from '../../src/environments/environment.prod';
-import { QueryDocumentSnapshot } from '@google-cloud/firestore';
+import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
-//CHANGE THIS!
-// var serviceAccount = require("credential json");
-// admin.initializeApp({
-//     credential: admin.credential.cert(serviceAccount),
-//     databaseURL: "",              
-// });
-admin.initializeApp(functions.config().firebase);
+admin.initializeApp();
 
 const MMYY_FORMAT = {
     parse: {
@@ -229,10 +222,17 @@ function SetCategoryFromKeywords(tDesc: string, cats: QueryDocumentSnapshot[]): 
     return ret;
   }
 
+const amountFormatter = new Intl.NumberFormat('en-US', {
+    useGrouping: false,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+});
+
 function Currency(val:string, sign:string) {
     const tmp = val.replace(/\$/g,"").replace(/,/g,"");
     let nVal = +tmp;
     if (sign === "-")
         nVal = -nVal;
-    return formatCurrency(nVal, getLocaleId('en-US'), '','USD').replace(/,/g,"");
+    const amount = amountFormatter.format(nVal);
+    return amount === '-0.00' ? '0.00' : amount;
 }

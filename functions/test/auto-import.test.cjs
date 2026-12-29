@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 function stub(name, exports) {
   require.cache[require.resolve(name)] = {loaded:true,exports};
 }
-stub('firebase-functions',{config:()=>({}),https:{onRequest:fn=>fn}});
+stub('firebase-functions/v1',{https:{onRequest:fn=>fn}});
 stub('crypto-js',{AES:{decrypt:value=>value},enc:{Utf8:null}});
 stub('../lib/src/environments/environment.prod',{environment:{firebase:{apiKey:'test'}}});
 stub('../lib/functions/src/environments/environments.prod',{environment:{autoImport:{key:'unused'}}});
@@ -19,7 +19,7 @@ const db={collection(path){
   return {
     where:(_field,_op,status)=>({get:async()=>({docs:status==='Pending' ? [{ref:{delete:async()=>{}}}] :
       path.includes('122026')?[{data:()=>({date:'12/30/2026'})}]:[]})}),
-    add:async transaction=>writes.push([path,transaction.date])
+    add:async transaction=>writes.push([path,transaction.date,transaction.amount])
   };
 }};
 stub('firebase-admin',{initializeApp:()=>{},firestore:()=>db});
@@ -36,13 +36,13 @@ test('logs a partial bank import across January 1, excluding raw errors and skip
     postedTransactions:JSON.stringify([
       ['', '12/30/2026','Already present','','10.00'],
       ['', '12/31/2026','Amazon','','15.00'],
-      ['', '01/01/2027','Books','','24.00']
+      ['', '01/01/2027','Books','$1,234.50','']
     ])
   }};
   let response;
   await autoImport(request,{send:result=>{response=result}});
   assert.match(response,/Amazon payments linked: 1/);
-  assert.deepEqual(writes,[['monthsPK/012027/transactions','01/01/2027'],['monthsPK/122026/transactions','12/31/2026']]);
+  assert.deepEqual(writes,[['monthsPK/012027/transactions','01/01/2027','1234.50'],['monthsPK/122026/transactions','12/31/2026','-15.00']]);
   assert.equal(runs[0].status,'Running');
   const run=runs[1];
   assert.equal(run.status,'Warning');
