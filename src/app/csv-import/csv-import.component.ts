@@ -2,7 +2,7 @@ import { Component, ViewChild, ElementRef, NgZone, ChangeDetectorRef  } from '@a
 import { collectionType, ITransaction, ITransactionStatus } from '../core/dataTypes';
 import { DbService } from '../core/db.service';
 import { MMYY_FORMAT } from '../month-year-picker/month-year-picker.component';
-import {default as _rollupMoment, Moment} from 'moment';
+import {default as _rollupMoment} from 'moment';
 import { BehaviorSubject } from 'rxjs';
 import { SharedModule } from '../shared/shared.module';
 import { parseMoney } from '../core/utilities';
@@ -18,6 +18,7 @@ const moment = _rollupMoment;
 export class CsvImportComponent {
 
   selectedFile: File = null;
+
   importSummary = {
     'title':'',
     duplicateTransactions:[],
@@ -25,9 +26,11 @@ export class CsvImportComponent {
     transactionsImported: 0,
     readyTransactions: []
   };
+
   // showSummary: boolean = false;
   // showFileControls: boolean = true;
   importDups:BehaviorSubject<Boolean> = new BehaviorSubject<Boolean>(false);
+
   importComplete:boolean = false;
 
   status:importStatus = importStatus.start;
@@ -47,19 +50,19 @@ export class CsvImportComponent {
   }
 
   ProcessFile() {
-    let fRdr = new FileReader();
+    const fRdr = new FileReader();
     this.importSummary.readyTransactions = [];
     this.importSummary.duplicateTransactions = [];
     this.importSummary.title = `Selected file: ${this.selectedFile.name}`;
 
-    fRdr.onload = (e) => {
+    fRdr.onload = () => {
       this.zone.run(() => {
-        let res: string = fRdr.result.toString();
-        let lines: Array<string> = res.split('\n');
+        const res: string = fRdr.result.toString();
+        const lines: Array<string> = res.split('\n');
         lines.map(line => {
-          let objs = this.parseCsvLine(line);
+          const objs = this.parseCsvLine(line);
           if (objs.length > 1) {
-            let t = this.ConvertCSVToTransaction(objs);
+            const t = this.ConvertCSVToTransaction(objs);
             if (t) {
               this.checkTransaction(t)
             }
@@ -74,18 +77,18 @@ export class CsvImportComponent {
   // this.myFileInput.nativeElement.value = "";
   
   async checkTransaction(t:ITransaction) {
-    let promiseArray:Array<Promise<any>> = []
-    let d = new Date(`${this.service.getMonthYearValue().split('\/')[0]}\/01\/${this.service.getMonthYearValue().split('\/')[1]}`)
-    let pks = [this.service.getMonthYearValue().replace(/\//g,''), moment(d).add(-1, 'month').format(MMYY_FORMAT.display.noSlash)]
+    const promiseArray:Array<Promise<any>> = []
+    const d = new Date(`${this.service.getMonthYearValue().split('\/')[0]}\/01\/${this.service.getMonthYearValue().split('\/')[1]}`)
+    const pks = [this.service.getMonthYearValue().replace(/\//g,''), moment(d).add(-1, 'month').format(MMYY_FORMAT.display.noSlash)]
     pks.forEach(p => promiseArray.push(this.service.checkIfTransactionExists(p, t.description)));
     await Promise.all(promiseArray).then(res => {
       this.zone.run(() => {
-        for (let r of res) {
+        for (const r of res) {
           if (r.docs.length > 0){
             this.importSummary.duplicateTransactions.push(t);
             break;
           }
-          if (res.indexOf(r) == res.length - 1) {
+          if (res.indexOf(r) === res.length - 1) {
             this.importSummary.readyTransactions.push(t);
           }
         }
@@ -249,15 +252,15 @@ export class CsvImportComponent {
   }
 
   isStart() {
-    return this.status == importStatus.start;
+    return this.status === importStatus.start;
   }
 
   isReview() {
-    return this.status == importStatus.review;
+    return this.status === importStatus.review;
   }
 
   isComplete() {
-    return this.status == importStatus.complete;
+    return this.status === importStatus.complete;
   }
 
 }

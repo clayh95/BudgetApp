@@ -381,6 +381,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
   private connectionAnimationUntil = 0;
 
   readonly dragPreview = viewChild.required<TemplateRef<{ $implicit: ITransaction }>>('dragPreview');
+
   private transactionGhost: EmbeddedViewRef<{ $implicit: ITransaction }> | null = null;
 
   private dragTooltips = viewChildren(MatTooltip);
@@ -731,11 +732,11 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
     this.cdr.markForCheck();
   }
 
-  trackView(index: number, view: SummaryView) {
+  trackView(_index: number, view: SummaryView) {
     return view.key;
   }
 
-  trackTransaction(index: number, transaction: ITransaction) {
+  trackTransaction(_index: number, transaction: ITransaction) {
     return transaction.id;
   }
 
@@ -925,7 +926,7 @@ export class SummaryComponent implements OnInit, OnDestroy, AfterViewInit {
         };
         list.push(t);
       });
-    const carryBalancesRef = this.dialog.open(CarryBalancesModalComponent, {
+    this.dialog.open(CarryBalancesModalComponent, {
       width: '1600px',
       maxWidth: '90vw',
       data: list,

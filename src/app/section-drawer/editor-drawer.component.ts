@@ -82,14 +82,22 @@ import { DbService } from '../core/db.service';
 })
 export class EditorDrawerComponent implements OnDestroy {
   purchase = viewChild(AmazonPurchaseDetailsComponent);
+
   transactionActions = viewChild(AddTransactionComponent);
+
   categoryActions = viewChild(CategoryModalComponent);
+
   @ViewChild(CategoryModalComponent) categoryEditor?: CategoryModalComponent;
+
   @ViewChild(AddTransactionComponent) transactionEditor?: AddTransactionComponent;
+
   private previousMonthGuard: DbService['beforeEditorMonthChange'];
+
   private closeGuard = () => this.close();
+
   private monthGuard = async () =>
     (await this.close()) && (!this.previousMonthGuard || (await this.previousMonthGuard()));
+
   get title() {
     if (this.editors.purchaseId()) return 'Amazon purchase details';
     if (this.editors.category) return this.editors.category.id === undefined ? 'New category' : 'Edit category';
@@ -97,6 +105,7 @@ export class EditorDrawerComponent implements OnDestroy {
       ? 'New transaction'
       : 'Edit transaction';
   }
+
   constructor(
     public editors: EditorDrawerService,
     private dialog: MatDialog,
@@ -106,6 +115,7 @@ export class EditorDrawerComponent implements OnDestroy {
     this.previousMonthGuard = db.beforeEditorMonthChange;
     db.beforeEditorMonthChange = this.monthGuard;
   }
+
   async close(): Promise<boolean> {
     if (!this.editors.opened) {
       return true;
@@ -133,6 +143,7 @@ export class EditorDrawerComponent implements OnDestroy {
     this.editors.finish();
     return true;
   }
+
   @HostListener('window:beforeunload', ['$event']) guardExit(event: BeforeUnloadEvent) {
     const editor = this.categoryEditor || this.transactionEditor;
     if (editor?.dirty || editor?.saving) {
@@ -140,6 +151,7 @@ export class EditorDrawerComponent implements OnDestroy {
       event.returnValue = '';
     }
   }
+
   ngOnDestroy() {
     if (this.db.beforeEditorMonthChange === this.monthGuard) {
       this.db.beforeEditorMonthChange = this.previousMonthGuard;

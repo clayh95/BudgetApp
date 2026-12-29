@@ -50,29 +50,45 @@ export interface IDashboardPreferences {
 })
 export class DbService {
   private transactionCollection: CollectionReference<DocumentData>;
+
   // private userCollection: CollectionReference<DocumentData>;
   private monthsCollection: CollectionReference<DocumentData>;
+
   private categoriesCollection: CollectionReference<DocumentData>;
+
   private additionalDataCollection: CollectionReference<DocumentData>;
 
   private monthYearSub: Subscription;
+
   private tranSub: Subscription;
+
   private catSub: Subscription;
+
   private monthSummarySub: Subscription;
+
   private dashboardPreferencesSub: Subscription | null = null;
+
   private vendorMappingsSub: Subscription | null = null;
+
   private authStateSub: Subscription;
+
   private dashboardPreferencesUid: string | null = null;
 
   monthYear: BehaviorSubject<string>;
+
   transactions = new BehaviorSubject<ITransaction[]>([]);
+
   categories = new BehaviorSubject<ICategory[]>([]);
+
   monthSummary = new BehaviorSubject<string>('');
+
   dashboardPreferences = new BehaviorSubject<IDashboardPreferences>({ watchedCategoryKeys: [], watchedVendorKeys: [] });
+
   vendorMappings = new BehaviorSubject<IVendorLogoRule[]>(DEFAULT_VENDOR_MAPPINGS);
 
   // TODO: put in chrome storage (maybe?)
   actionStack: IDocumentAction[] = new Array<IDocumentAction>();
+
   actionStackIndex: number = 0;
 
   // TODO: handle errors
@@ -389,8 +405,8 @@ export class DbService {
         }
         case documentActionType.update: {
           const docRef = doc(this.collection(documentAction.collectionPath), documentAction.id);
-          if (action == editorActionType.initial) {
-            var snap = await getDoc(docRef);
+          if (action === editorActionType.initial) {
+            const snap = await getDoc(docRef);
             documentAction.previousData = {};
             Object.keys(dataToUse).map((k) => (documentAction.previousData[k] = snap.data()?.[k]));
           }
@@ -402,8 +418,8 @@ export class DbService {
         }
         case documentActionType.set: {
           const docRef = doc(this.collection(documentAction.collectionPath), documentAction.id);
-          if (action == editorActionType.initial) {
-            var snap = await getDoc(docRef);
+          if (action === editorActionType.initial) {
+            const snap = await getDoc(docRef);
             documentAction.previousData = snap.data();
           }
           if (this.amazon && /^monthsPK\/[^/]+\/transactions$/.test(documentAction.collectionPath))
@@ -484,6 +500,7 @@ export class DbService {
   }
 
   beforeEditorMonthChange: (() => Promise<boolean>) | null = null;
+
   beforeMonthChange: (() => Promise<boolean>) | null = null;
 
   async requestMonthChange(value: string): Promise<boolean> {
@@ -616,7 +633,7 @@ export class DbService {
     const group = this.amazon?.groups().find((group) => group.key === (selectedTrans.xId || selectedTrans.id));
     if (group) return group.records.map((record) => ({ ...record.transaction }));
     let modalData: ITransaction[] = new Array<ITransaction>();
-    if (selectedTrans.xId != null) {
+    if (selectedTrans.xId !== null && selectedTrans.xId !== undefined) {
       const q = query(this.transactionCollection, where('xId', '==', selectedTrans.xId));
       const snap = await getDocs(q);
       if (snap.docs.length > 0) {

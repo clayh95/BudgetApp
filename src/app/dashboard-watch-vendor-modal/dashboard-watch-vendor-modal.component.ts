@@ -17,9 +17,13 @@ export interface IDashboardWatchVendorModalData {
 })
 export class DashboardWatchVendorModalComponent {
   data = inject<IDashboardWatchVendorModalData>(MAT_DIALOG_DATA);
+
   @ViewChild('autocompleteInput') input!: ElementRef<HTMLInputElement>;
+
   vendorNameControl = new FormControl<string>('');
+
   @ViewChild(MatAutocompleteTrigger) private trigger?: MatAutocompleteTrigger;
+
   private optionsLookup: Map<string, string> | null = null;
 
   constructor(public dialogRef: MatDialogRef<DashboardWatchVendorModalComponent>) {}

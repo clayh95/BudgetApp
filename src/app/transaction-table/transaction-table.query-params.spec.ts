@@ -2,6 +2,7 @@ import { parseTransactionRouteInitState } from './transaction-table.component';
 
 class FakeParamMap {
   constructor(private values: Record<string, string>) {}
+
   get(name: string): string | null {
     return this.values[name] ?? null;
   }

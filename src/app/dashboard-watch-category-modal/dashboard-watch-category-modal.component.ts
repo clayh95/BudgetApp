@@ -15,6 +15,7 @@ export interface IDashboardWatchCategoryModalData {
 })
 export class DashboardWatchCategoryModalComponent {
   data = inject<IDashboardWatchCategoryModalData>(MAT_DIALOG_DATA);
+
   selectedCategoryName = '';
 
   constructor(public dialogRef: MatDialogRef<DashboardWatchCategoryModalComponent>) {}

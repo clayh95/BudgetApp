@@ -6,10 +6,15 @@ import { DbService } from '../core/db.service';
 
 class DbServiceStub {
   transactions = new BehaviorSubject<any[]>([]);
+
   categories = new BehaviorSubject<any[]>([]);
+
   vendorMappings = new BehaviorSubject<any[]>([]);
+
   getMonthYearValue = vi.fn().mockReturnValue('01/2026');
+
   updateDocument = vi.fn();
+
   getTransactionsForEdit = vi.fn().mockResolvedValue([]);
 }
 

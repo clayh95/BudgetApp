@@ -49,6 +49,8 @@ import { SearchHighlightPipe } from './search-highlight.pipe';
 export class MoneyComponent {
   /** Dollars, not minor units. */
   readonly amount = input.required<number | null | undefined>();
+
   readonly variant = input<'signed' | 'neutral'>('signed');
+
   readonly highlight = input('');
 }

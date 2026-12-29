@@ -1,4 +1,4 @@
-import { trigger, sequence, state, animate, transition, style } from '@angular/animations';
+import { trigger, sequence, animate, transition, style } from '@angular/animations';
 
 export const rowsColor = 
     trigger('rowsColor', [

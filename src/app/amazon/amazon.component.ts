@@ -206,7 +206,9 @@ export class AmazonComponent implements AfterViewInit, OnDestroy {
   controller: AbortController;
 
   connected = false;
+
   private purchaseMonth = '';
+
   private subscription = new Subscription();
 
   constructor(
