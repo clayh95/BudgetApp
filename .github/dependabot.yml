@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # Keep major upgrades outside the routine and security groups.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      app-routine:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      app-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: "/functions"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      functions-routine:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      functions-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
