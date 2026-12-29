@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-deploy-${{ github.ref }}
+  group: release-deploy
   cancel-in-progress: false
 
 jobs:
@@ -93,7 +93,7 @@ jobs:
           }
           EOF
 
-      - name: Run full test suite
+      - name: Run app tests
         run: npm test
 
       - name: Build app
@@ -136,6 +136,41 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Set up Functions runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Functions dependencies
+        run: npm --prefix functions ci
+
+      - name: Generate Functions environment
+        env:
+          AUTO_IMPORT_KEY: ${{ secrets.AUTO_IMPORT_KEY }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const key = process.env.AUTO_IMPORT_KEY;
+          if (!key) throw new Error('AUTO_IMPORT_KEY secret is not configured.');
+          fs.mkdirSync('functions/src/environments', { recursive: true });
+          fs.writeFileSync('functions/src/environments/environments.prod.ts',
+            'export const environment = ' + JSON.stringify({ autoImport: { key } }) + ';\n');
+          NODE
+
+      - name: Check Cloud Functions
+        run: |
+          npm --prefix functions run lint
+          npm --prefix functions run build
+          node --test functions/test/*.test.cjs
+
+      # Selecting an individual function bypasses the CLI's unchanged-function check.
+      - name: Deploy changed Cloud Functions
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: npx firebase-tools deploy --only functions --non-interactive --project budgetapp-fcb30
 
       - name: Deploy to Firebase Hosting
         env:
