@@ -5,8 +5,15 @@
 ## UI
 
 - Always use Angular Material components. Reuse the shared compact theme and existing date picker and table patterns for consistent spacing, control sizes and row heights.
-- Give every new route a responsive mobile layout. Follow existing patterns such as Transactions for stacked rows, filters and pagination.
+- Give every new route a responsive mobile layout.
+- Match the Import History item in `main-nav.component.html` for sidebar links. Use a `mat-icon-button` with a `mat-icon`, disabled ripple, an accessible label and a right-side tooltip. Let the shared theme size and align icons without per-item CSS.
 - Inherit the density settings in `src/styles.sass` (`-4` by default, `-2` for coarse pointers or screens up to 700px wide).
+
+### Table pages
+
+- Follow Transactions and reuse `src/app/shared/_editable-table.scss`. Keep the Material table in a scrollable card with the controls visible below it. Stack rows on mobile and keep filters and pagination usable without horizontal scrolling.
+- Align the search field with the card’s left edge and use `<mat-icon matPrefix>search</mat-icon>`. Place the paginator to its right and, when adding records is supported, a green plus-only `mat-icon-button` at the far right with a tooltip and accessible label.
+- Open editable rows and the add action in the standard side drawer. Support keyboard activation and reuse the unsaved-changes guard.
 
 ## Firebase and data access
 

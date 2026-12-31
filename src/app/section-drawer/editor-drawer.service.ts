@@ -1,11 +1,21 @@
+import { IVendorLogoRule } from '../core/utilities';
 import { Injectable, signal } from '@angular/core';
 import { ICategory, ITransaction } from '../core/dataTypes';
+
+export interface VendorDraft {
+  mapping?: IVendorLogoRule;
+  index?: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class EditorDrawerService {
   private categoryState = signal<(ICategory & { watched?: boolean }) | null>(null);
 
   private transactionState = signal<ITransaction[] | null>(null);
+
+  private vendorState = signal<VendorDraft | null>(null);
+
+  readonly vendor = this.vendorState.asReadonly();
 
   private purchaseState = signal<string | null>(null);
 
@@ -35,8 +45,18 @@ export class EditorDrawerService {
     return this.openState();
   }
 
+  async openVendor(draft: VendorDraft = {}) {
+    if (!(await this.requestClose())) return;
+    this.purchaseState.set(null);
+    this.transactions = null;
+    this.category = null;
+    this.vendorState.set(structuredClone(draft));
+    this.openState.set(true);
+  }
+
   async openPurchase(paymentId: string) {
     if (!(await this.requestClose())) return;
+    this.vendorState.set(null);
     this.transactions = null;
     this.category = null;
     this.purchaseState.set(paymentId);
@@ -48,6 +68,7 @@ export class EditorDrawerService {
       return;
     }
     this.purchaseState.set(null);
+    this.vendorState.set(null);
     this.transactions = null;
     this.category = structuredClone(category);
     this.openState.set(true);
@@ -59,6 +80,7 @@ export class EditorDrawerService {
     }
     this.purchaseState.set(null);
     this.category = null;
+    this.vendorState.set(null);
     this.transactions = structuredClone(transactions);
     this.openState.set(true);
   }
@@ -73,6 +95,7 @@ export class EditorDrawerService {
     }
     this.purchaseState.set(null);
     this.category = null;
+    this.vendorState.set(null);
     this.transactions = null;
   }
 }

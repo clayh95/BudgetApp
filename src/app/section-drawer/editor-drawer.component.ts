@@ -1,3 +1,4 @@
+import { VendorEditorComponent } from '../settings/vendor-editor.component';
 import { AmazonPurchaseDetailsComponent } from '../amazon/amazon-purchase-details.component';
 import { viewChild } from '@angular/core';
 import { Component, HostListener, OnDestroy, ViewChild } from '@angular/core';
@@ -22,6 +23,7 @@ import { DbService } from '../core/db.service';
     CategoryModalComponent,
     AddTransactionComponent,
     AmazonPurchaseDetailsComponent,
+    VendorEditorComponent,
   ],
   template: `
     <app-section-drawer
@@ -40,7 +42,7 @@ import { DbService } from '../core/db.service';
       </h2>
       <div drawer-header-actions>
         <ng-container
-          *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate"
+          *ngTemplateOutlet="transactionActions()?.actionsTemplate || categoryActions()?.actionsTemplate || vendorEditor()?.actionsTemplate"
         ></ng-container>
       </div>
       <div drawer-body>
@@ -48,6 +50,11 @@ import { DbService } from '../core/db.service';
           *ngIf="editors.purchaseId() as paymentId"
           [paymentId]="paymentId"
         ></app-amazon-purchase-details>
+        <app-vendor-editor
+          *ngIf="editors.vendor() as vendor"
+          [draft]="vendor"
+          (saved)="editors.finish()"
+        ></app-vendor-editor>
         <app-category-modal
           *ngIf="editors.category"
           [initialData]="editors.category"
@@ -81,6 +88,8 @@ import { DbService } from '../core/db.service';
   ],
 })
 export class EditorDrawerComponent implements OnDestroy {
+  vendorEditor = viewChild(VendorEditorComponent);
+
   purchase = viewChild(AmazonPurchaseDetailsComponent);
 
   transactionActions = viewChild(AddTransactionComponent);
@@ -99,6 +108,7 @@ export class EditorDrawerComponent implements OnDestroy {
     (await this.close()) && (!this.previousMonthGuard || (await this.previousMonthGuard()));
 
   get title() {
+    if (this.editors.vendor()) return this.editors.vendor().mapping ? 'Edit vendor' : 'New vendor';
     if (this.editors.purchaseId()) return 'Amazon purchase details';
     if (this.editors.category) return this.editors.category.id === undefined ? 'New category' : 'Edit category';
     return this.editors.transactions?.[0] && this.editors.transactions[0].id === undefined
@@ -120,7 +130,7 @@ export class EditorDrawerComponent implements OnDestroy {
     if (!this.editors.opened) {
       return true;
     }
-    const editor = this.categoryEditor || this.transactionEditor;
+    const editor = this.categoryEditor || this.transactionEditor || this.vendorEditor();
     if (editor?.saving) {
       return false;
     }
@@ -145,7 +155,7 @@ export class EditorDrawerComponent implements OnDestroy {
   }
 
   @HostListener('window:beforeunload', ['$event']) guardExit(event: BeforeUnloadEvent) {
-    const editor = this.categoryEditor || this.transactionEditor;
+    const editor = this.categoryEditor || this.transactionEditor || this.vendorEditor();
     if (editor?.dirty || editor?.saving) {
       event.preventDefault();
       event.returnValue = '';

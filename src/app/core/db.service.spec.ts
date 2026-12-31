@@ -20,6 +20,12 @@ describe('DbService', () => {
     return service;
   }
 
+  it('keeps an explicitly empty vendor list while defaulting missing settings', () => {
+    const service = createService();
+    expect(service['parseVendorMappings']({ rules: [] })).toEqual([]);
+    expect(service['parseVendorMappings'](undefined).length).toBeGreaterThan(0);
+  });
+
   it('normalizes transaction amounts in processTransactions', () => {
     const service = createService();
 

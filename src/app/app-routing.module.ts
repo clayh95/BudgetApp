@@ -35,6 +35,12 @@ export const routes: Routes = [
     canDeactivate: [() => inject(EditorDrawerService).requestClose()],
   },
   {
+    path: 'settings',
+    title: 'Settings',
+    loadComponent: () => import('./settings/settings.component').then(m => m.SettingsComponent),
+    canDeactivate: [() => inject(EditorDrawerService).requestClose()],
+  },
+  {
     path: 'reports',
     title: 'Trends',
     loadComponent: () => import('./reports/reports.component').then(m => m.ReportsComponent),
