@@ -1,6 +1,7 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, Input, Output, EventEmitter } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, merge } from 'rxjs';
 import { SharedModule } from '../shared/shared.module';
 import { ITransaction } from '../core/dataTypes';
 import { AmazonService } from './amazon.service';
@@ -22,12 +23,23 @@ import { paymentIds, signedAmazonAmount } from './amazon.models';
       </div>
       <p class="muted" *ngIf="disabled">Save transaction changes before linking purchases.</p>
       <p class="muted" *ngIf="pending">Amazon matching is available for posted transactions.</p>
-      <div class="linked-record" *ngFor="let p of linked">
-        <button mat-button (click)="purchaseRequested.emit(p.id)" [disabled]="busy">{{ title(p.id) }}</button
+      @let charges = linked;
+      <div class="linked-record" *ngFor="let p of charges">
+        <button mat-button (click)="purchaseRequested.emit(p.id)" [disabled]="busy">{{ amazon.paymentTitle(p) }}</button
         ><small>{{ p.date | date: 'MMM d, y' }} · {{ p.type }} · <app-money [amount]="amount(p)" /></small
         ><button mat-button [disabled]="disabled || busy" (click)="unlink(p.id)">Unlink</button>
       </div>
-      <p class="muted" *ngIf="!linked.length">No Amazon charge linked.</p>
+      @if (amazon.problem | async; as problem) {
+        <p class="error" role="alert">{{ problem }}</p>
+      } @else if (!charges.length) {
+        @if (amazon.loading | async) {
+          <p class="muted" role="status">Loading Amazon charges…</p>
+        } @else if (linkedIds.size) {
+          <p class="muted">Linked Amazon charge unavailable.</p>
+        } @else {
+          <p class="muted">No Amazon charge linked.</p>
+        }
+      }
       <p class="error" role="alert" *ngIf="error">{{ error }}</p>
     </section>
   `,
@@ -50,8 +62,12 @@ export class TransactionAmazonLinksComponent {
   constructor(
     public amazon: AmazonService,
     private dialog: MatDialog,
+    changeDetector: ChangeDetectorRef,
   ) {
     this.amazon.loadHistory();
+    merge(amazon.banks, amazon.payments, amazon.orders)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => changeDetector.markForCheck());
   }
 
   get groupId() {
@@ -62,20 +78,17 @@ export class TransactionAmazonLinksComponent {
     return this.records.some((t) => t.status?.toLowerCase() === 'pending');
   }
 
-  get linked() {
-    const ids = new Set(
+  get linkedIds() {
+    return new Set(
       this.records.flatMap((record) =>
         paymentIds(this.amazon.banks.value.find((bank) => bank.transaction.id === record.id)?.transaction || record),
       ),
     );
-    return this.amazon.payments.value.filter((p) => ids.has(p.id));
   }
 
-  title(id: string) {
-    const p = this.amazon.payment(id);
-    const titles =
-      p?.orders.flatMap((ref) => this.amazon.order(ref.orderId)?.items.map((item) => item.title) || []) || [];
-    return titles.join(', ') || p?.orders.map((o) => 'Order …' + o.orderId.slice(-4)).join(', ') || 'Amazon payment';
+  get linked() {
+    const ids = this.linkedIds;
+    return this.amazon.payments.value.filter((p) => ids.has(p.id));
   }
 
   async link() {

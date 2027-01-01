@@ -1,0 +1,42 @@
+<ng-template #actions>
+  <button mat-icon-button matTooltip="Save vendor" aria-label="Save vendor" [disabled]="!canSave" (click)="persist()">
+    <mat-icon>save</mat-icon>
+  </button>
+  @if (original.mapping) {
+    <button
+      mat-icon-button
+      matTooltip="Delete mapping"
+      aria-label="Delete mapping"
+      [disabled]="saving"
+      (click)="remove()"
+    >
+      <mat-icon>delete</mat-icon>
+    </button>
+  }
+</ng-template>
+@if (error) {
+  <p role="alert">{{ error }}</p>
+}
+<div class="fields" [attr.inert]="saving ? '' : null">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Vendor name</mat-label>
+    <input matInput [(ngModel)]="rule.vendorName" required />
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Match text or regex</mat-label>
+    <input matInput [(ngModel)]="rule.pattern" [errorStateMatcher]="matcher" required spellcheck="false" />
+    @if (validPattern) {
+      <mat-hint>Regex is valid.</mat-hint>
+    }
+    <mat-error>Regex is invalid.</mat-error>
+  </mat-form-field>
+  <div class="logo">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Logo URL</mat-label>
+      <input matInput [(ngModel)]="rule.logoUrl" required spellcheck="false" />
+    </mat-form-field>
+    @if (rule.logoUrl.trim()) {
+      <img [src]="rule.logoUrl.trim()" alt="Logo preview" width="40" height="40" />
+    }
+  </div>
+</div>

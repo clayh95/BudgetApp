@@ -1,9 +1,12 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TransactionAmazonLinksComponent } from './transaction-amazon-links.component';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { BehaviorSubject } from 'rxjs';
 import { EditorDrawerService } from '../section-drawer/editor-drawer.service';
 import { DbService } from '../core/db.service';
+import { AmazonPurchaseDetailsComponent } from './amazon-purchase-details.component';
 import { AmazonComponent } from './amazon.component';
 import { AmazonLinkDialogComponent } from './amazon-link-dialog.component';
 import { AmazonBridgeService } from './amazon-bridge.service';
@@ -68,6 +71,50 @@ beforeEach(() => {
     ],
   });
 });
+it('renders a linked charge and its items as they arrive after opening a transaction', async () => {
+  TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+  const orders = amazon.orders.value;
+  amazon.payments.next([]);
+  amazon.orders.next([]);
+  amazon.loading.next(true);
+  const linked = { ...bank, transaction: { ...bank.transaction, amazonPaymentIds: [payment.id] } };
+  amazon.banks.next([linked]);
+  const fixture = TestBed.createComponent(TransactionAmazonLinksComponent);
+  fixture.componentRef.setInput('records', [linked.transaction]);
+  await fixture.whenStable();
+  const root = fixture.nativeElement;
+  expect(root.textContent).toContain('Loading Amazon charges…');
+  expect(root.textContent).not.toContain('No Amazon charge linked.');
+
+  amazon.payments.next([payment]);
+  await fixture.whenStable();
+  expect(root.textContent).toContain('Order …0001');
+  amazon.orders.next(orders);
+  amazon.loading.next(false);
+  await fixture.whenStable();
+  expect(root.textContent).toContain('Ceramic butter dish');
+
+  amazon.banks.next([bank]);
+  await fixture.whenStable();
+  expect(root.textContent).toContain('No Amazon charge linked.');
+});
+
+it('updates an already open purchase when order items arrive after the payment', async () => {
+  TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+  const [order] = amazon.orders.value;
+  amazon.orders.next([]);
+  amazon.loading.next(true);
+  const fixture = TestBed.createComponent(AmazonPurchaseDetailsComponent);
+  fixture.componentRef.setInput('paymentId', payment.id);
+  await fixture.whenStable();
+  expect(fixture.nativeElement.textContent).toContain('Loading order details…');
+
+  amazon.orders.next([{ ...order, summary: { total: 1200 } }]);
+  await fixture.whenStable();
+  expect(fixture.nativeElement.textContent).toContain('Ceramic butter dish');
+  expect(fixture.nativeElement.textContent).not.toContain('Loading order details…');
+});
+
 it('Amazon table searches item context and filters by linked status', async () => {
   TestBed.inject(DbService).monthYear.next('12/2026');
   const fixture = TestBed.createComponent(AmazonComponent);

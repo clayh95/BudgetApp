@@ -14,7 +14,7 @@ describe('Drawer amount controls', () => {
           provideNoopAnimations(),
           {
             provide: AmazonService,
-            useValue: { loadHistory: () => {}, payments: new BehaviorSubject([]), banks: new BehaviorSubject([]) },
+            useValue: { loadHistory: () => {}, payments: new BehaviorSubject([]), orders: of([]), banks: new BehaviorSubject([]) },
           },
           {
             provide: DbService,

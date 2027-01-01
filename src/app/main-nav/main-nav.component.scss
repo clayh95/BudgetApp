@@ -184,7 +184,7 @@
 .route-content { height:100%; }
 
 // Keep table controls in the viewport while the card scrolls.
-mat-sidenav-content:has(> .route-content > :is(app-import-history, app-amazon, app-transaction-table, app-edit-categories)) {
+mat-sidenav-content:has(> .route-content > :is(app-import-history, app-amazon, app-settings, app-transaction-table, app-edit-categories)) {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);

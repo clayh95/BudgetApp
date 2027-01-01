@@ -114,7 +114,7 @@ mat-card-title {
 
 .paginator {
     display: flex;
-    justify-content: space-around;
+    gap: 0.75rem;
     align-items: center;
     ::ng-deep .mat-paginator {
         background-color: transparent;
@@ -123,7 +123,8 @@ mat-card-title {
         background-color: #fafafa;
     }
     .controlsFilter {
-        width: 35%;
+        flex: 1;
+        min-width: 0;
     }
     .copy-button {
         color: #3b8d5f;
@@ -225,3 +226,18 @@ mat-card-title {
       }
 
   }
+
+@media (max-width: 420px) {
+    .paginator {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+
+        .controlsFilter {
+            flex-basis: 100%;
+        }
+
+        mat-paginator {
+            margin-left: auto;
+        }
+    }
+}

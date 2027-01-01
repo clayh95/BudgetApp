@@ -1,0 +1,60 @@
+<main>
+  <mat-card #card>
+    <mat-card-content>
+      <table mat-table [dataSource]="source" aria-label="Vendors">
+        <ng-container matColumnDef="vendor">
+          <th mat-header-cell *matHeaderCellDef>Vendor</th>
+          <td mat-cell *matCellDef="let row">
+            <button class="row-edit" type="button" [attr.aria-label]="'Edit ' + row.mapping.vendorName">
+              <img [src]="row.mapping.logoUrl" alt="" width="30" height="30" (error)="logo.hidden = true" #logo />
+              <span>{{ row.mapping.vendorName }}</span>
+            </button>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="pattern">
+          <th mat-header-cell *matHeaderCellDef>Match text or regex</th>
+          <td mat-cell *matCellDef="let row">{{ row.mapping.pattern }}</td>
+        </ng-container>
+        <ng-container matColumnDef="logo">
+          <th mat-header-cell *matHeaderCellDef>Logo URL</th>
+          <td mat-cell *matCellDef="let row" [title]="row.mapping.logoUrl">{{ row.mapping.logoUrl }}</td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" (click)="editors.openVendor(row)"></tr>
+        <tr *matNoDataRow>
+          <td colspan="3">{{ source.filter ? 'No matching vendors.' : 'No vendors yet.' }}</td>
+        </tr>
+      </table>
+    </mat-card-content>
+  </mat-card>
+  <footer>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>Search vendors</mat-label>
+      <input
+        matInput
+        type="search"
+        placeholder="Search vendors"
+        #search
+        (input)="filter(search.value); scrollToTop()"
+      />
+    </mat-form-field>
+    <mat-paginator
+      [pageSize]="10"
+      [pageSizeOptions]="[10, 25, 50]"
+      showFirstLastButtons
+      (page)="scrollToTop()"
+      aria-label="Vendor pages"
+    ></mat-paginator>
+    <button
+      mat-icon-button
+      class="add-button"
+      aria-label="Add vendor"
+      matTooltip="Add vendor"
+      matTooltipPosition="above"
+      (click)="editors.openVendor()"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+  </footer>
+</main>

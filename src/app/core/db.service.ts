@@ -681,9 +681,10 @@ export class DbService {
 
   private parseVendorMappings(data: any): IVendorLogoRule[] {
     const rawRules = Array.isArray(data?.['rules']) ? (data?.['rules'] as any[]) : null;
-    if (!rawRules || rawRules.length === 0) {
+    if (!rawRules) {
       return DEFAULT_VENDOR_MAPPINGS.slice();
     }
+    if (!rawRules.length) return [];
     const normalizedRules = rawRules
       .map((rule: any) => {
         const pattern = `${rule?.['pattern'] || ''}`.trim();
