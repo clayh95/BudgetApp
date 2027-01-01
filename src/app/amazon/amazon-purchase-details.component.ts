@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, inject, Input, TemplateRef, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom, map, merge } from 'rxjs';
 import { Router } from '@angular/router';
 import { SharedModule } from '../shared/shared.module';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
@@ -83,7 +84,11 @@ const summaryLabels: Record<string, string> = {
               <app-money [amount]="order.summary['total'] / 100" variant="neutral" />
             </p>
           </ng-container>
-          <ng-template #unavailable><p class="muted">Order details have not been collected yet.</p></ng-template>
+          <ng-template #unavailable>
+            <p class="muted" role="status">
+              {{ (amazon.loading | async) ? 'Loading order details…' : 'Order details have not been collected yet.' }}
+            </p>
+          </ng-template>
         </div>
         <div class="payment-method">
           <mat-icon>credit_card</mat-icon>
@@ -154,7 +159,12 @@ export class AmazonPurchaseDetailsComponent {
     private router: Router,
     private db: DbService,
     private editors: EditorDrawerService,
-  ) {}
+  ) {
+    // A payment can be opened before its order items arrive.
+    merge(this.amazon.payments, this.amazon.orders)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.changeDetector.markForCheck());
+  }
 
   async ngOnInit() {
     if (!this.payment?.linkedTransactionPaths?.length) return;
